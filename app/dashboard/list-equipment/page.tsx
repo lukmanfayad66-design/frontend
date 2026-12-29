@@ -217,7 +217,16 @@ export default function ListEquipmentPage() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
-          {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+          {error && (
+            <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+              {error}
+              {!listingId && equipmentTypes.length === 0 && (
+                <Button type="button" variant="outline" onClick={() => void loadListing()} className="ml-3">
+                  Try again
+                </Button>
+              )}
+            </div>
+          )}
           {saveNotice && <p role="status" className="rounded-lg bg-success/10 p-3 text-sm text-success">{saveNotice}</p>}
 
           <label className="block text-sm font-medium text-primary">
