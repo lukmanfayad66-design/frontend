@@ -1,18 +1,5 @@
 export type PriceUnit = 'hour' | 'day';
 
-export type EquipmentCategory =
-  | 'Excavators'
-  | 'Dump Trucks'
-  | 'Bulldozers'
-  | 'Wheel Loaders'
-  | 'Cranes'
-  | 'Forklifts'
-  | 'Skid Steers'
-  | 'Telehandlers'
-  | 'Concrete Mixers'
-  | 'Logistics Trucks'
-  | 'Other';
-
 export type ListingPhoto = {
   id: string;
   secure_url: string;
@@ -22,6 +9,7 @@ export type Listing = {
   id: string;
   title: string;
   category: string;
+  equipment_type: string | null;
   description: string;
   location: string;
   price: string;

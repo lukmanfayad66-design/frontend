@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import {
   createListing,
   deleteOwnerListingPhoto,
+  getEquipmentTypes,
   getListingPhotoUrl,
   getOwnerListing,
   getOwnerListingPhotos,
@@ -25,32 +26,20 @@ import {
 } from '@/lib/listings';
 import type { Listing, ListingPhoto, PriceUnit } from '@/types';
 
-const categories = [
-  'Excavators',
-  'Dump Trucks',
-  'Bulldozers',
-  'Wheel Loaders',
-  'Cranes',
-  'Forklifts',
-  'Skid Steers',
-  'Telehandlers',
-  'Concrete Mixers',
-  'Logistics Trucks',
-  'Other',
-];
-
 export default function ListEquipmentPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const listingId = searchParams.get('id');
   const { accessToken } = useAuth();
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState(categories[0]);
+  const [equipmentTypes, setEquipmentTypes] = useState<string[]>([]);
+  const [equipmentType, setEquipmentType] = useState('');
+  const [otherEquipmentType, setOtherEquipmentType] = useState('');
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [price, setPrice] = useState('');
   const [priceUnit, setPriceUnit] = useState<PriceUnit>('day');
-  const [isLoading, setIsLoading] = useState(Boolean(listingId));
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
@@ -62,24 +51,38 @@ export default function ListEquipmentPage() {
   const [photoNotice, setPhotoNotice] = useState('');
 
   const loadListing = useCallback(async (signal?: AbortSignal) => {
-    if (!listingId || !accessToken) return;
     setIsLoading(true);
     setError('');
     try {
-      const [listing, photoCollection]: [Listing, Awaited<ReturnType<typeof getOwnerListingPhotos>>] =
-        await Promise.all([
+      const types = await getEquipmentTypes(signal);
+      let listing: Listing | null = null;
+      let photoCollection: Awaited<ReturnType<typeof getOwnerListingPhotos>> | null = null;
+      if (listingId && accessToken) {
+        [listing, photoCollection] = await Promise.all([
           getOwnerListing(accessToken, listingId, signal),
           getOwnerListingPhotos(accessToken, listingId, signal),
         ]);
+      }
       if (signal?.aborted) return;
-      setTitle(listing.title);
-      setCategory(listing.category);
-      setDescription(listing.description);
-      setLocation(listing.location);
-      setPrice(listing.price);
-      setPriceUnit(listing.price_unit);
-      setPhotos(photoCollection.photos);
-      setPhotoLimit(photoCollection.max_photos);
+      setEquipmentTypes(types);
+      if (listing && photoCollection) {
+        const type = listing.equipment_type && types.includes(listing.equipment_type)
+          ? listing.equipment_type
+          : types.includes(listing.category)
+            ? listing.category
+            : 'Other';
+        setTitle(listing.title);
+        setEquipmentType(type);
+        setOtherEquipmentType(type === 'Other' && listing.category !== 'Other' ? listing.category : '');
+        setDescription(listing.description);
+        setLocation(listing.location);
+        setPrice(listing.price);
+        setPriceUnit(listing.price_unit);
+        setPhotos(photoCollection.photos);
+        setPhotoLimit(photoCollection.max_photos);
+      } else if (!listingId) {
+        setEquipmentType(types[0] ?? '');
+      }
     } catch (loadError) {
       if (signal?.aborted) return;
       setError(loadError instanceof Error ? loadError.message : 'Could not load this listing.');
@@ -105,7 +108,8 @@ export default function ListEquipmentPage() {
     setSaveNotice('');
     const payload: ListingPayload = {
       title,
-      category,
+      equipment_type: equipmentType,
+      ...(equipmentType === 'Other' ? { other_equipment_type: otherEquipmentType.trim() } : {}),
       description,
       location,
       price,
@@ -201,7 +205,7 @@ export default function ListEquipmentPage() {
 
       {isLoading ? (
         <div role="status" className="flex min-h-48 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground">
-          <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Loading listing
+          <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> {listingId ? 'Loading listing' : 'Loading equipment types'}
         </div>
       ) : listingId && error ? (
         <div role="alert" className="rounded-2xl border border-border bg-card p-8 text-center">
@@ -222,12 +226,33 @@ export default function ListEquipmentPage() {
           </label>
 
           <label className="block text-sm font-medium text-primary">
-            Category
-            <select required value={category} onChange={(event) => setCategory(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
-            {!categories.includes(category) && <option value={category}>{category}</option>}
-              {categories.map((item) => <option key={item} value={item}>{item}</option>)}
+            Equipment type
+            <select
+              required
+              value={equipmentType}
+              onChange={(event) => {
+                setEquipmentType(event.target.value);
+                if (event.target.value !== 'Other') setOtherEquipmentType('');
+              }}
+              className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+            >
+              {equipmentTypes.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
+
+          {equipmentType === 'Other' && (
+            <label className="block text-sm font-medium text-primary">
+              Specify equipment type
+              <input
+                required
+                minLength={2}
+                maxLength={80}
+                value={otherEquipmentType}
+                onChange={(event) => setOtherEquipmentType(event.target.value)}
+                className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+              />
+            </label>
+          )}
 
           <label className="block text-sm font-medium text-primary">
             Description
@@ -328,7 +353,7 @@ export default function ListEquipmentPage() {
             <Button asChild type="button" variant="outline" className="h-11">
               <Link href="/dashboard/equipment">Cancel</Link>
             </Button>
-            <Button type="submit" disabled={isSaving} className="h-11 bg-accent text-accent-foreground hover:bg-accent/90">
+            <Button type="submit" disabled={isSaving || equipmentTypes.length === 0} className="h-11 bg-accent text-accent-foreground hover:bg-accent/90">
               {isSaving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
               {isSaving ? 'Saving...' : listingId ? 'Save changes' : 'Create listing'}
             </Button>

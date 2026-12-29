@@ -8,29 +8,16 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
-import { getListingPhotoUrl, getPublicListings, formatListingPrice } from '@/lib/listings';
+import { getEquipmentTypes, getListingPhotoUrl, getPublicListings, formatListingPrice } from '@/lib/listings';
 import type { PublicListing } from '@/types';
 import { ghanaCities } from '@/lib/ghana-cities';
 
-const categories = [
-  'Excavators',
-  'Dump Trucks',
-  'Bulldozers',
-  'Wheel Loaders',
-  'Cranes',
-  'Forklifts',
-  'Skid Steers',
-  'Telehandlers',
-  'Concrete Mixers',
-  'Logistics Trucks',
-  'Other',
-];
-
 export default function BrowsePage() {
   const [listings, setListings] = useState<PublicListing[]>([]);
+  const [equipmentTypes, setEquipmentTypes] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
+  const [selectedType, setSelectedType] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'price-low' | 'price-high'>('newest');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
@@ -40,7 +27,16 @@ export default function BrowsePage() {
     setError('');
     setIsLoading(true);
     try {
-      setListings(await getPublicListings(signal));
+      const [availableListings, types] = await Promise.all([
+        getPublicListings(signal),
+        getEquipmentTypes(signal),
+      ]);
+      if (signal?.aborted) return;
+      setListings(availableListings);
+      setEquipmentTypes(types);
+      const params = new URLSearchParams(window.location.search);
+      const requestedType = params.get('type') ?? params.get('category');
+      if (requestedType && types.includes(requestedType)) setSelectedType(requestedType);
     } catch (loadError) {
       if (signal?.aborted) return;
       setError(loadError instanceof Error ? loadError.message : 'Could not load equipment listings.');
@@ -53,9 +49,7 @@ export default function BrowsePage() {
     const controller = new AbortController();
     const params = new URLSearchParams(window.location.search);
     const city = params.get('city');
-    const category = params.get('category');
     if (city && ghanaCities.some((item) => item.name === city)) setSelectedCity(city);
-    if (category && categories.includes(category)) setSelectedCategory(category);
     void loadListings(controller.signal);
     return () => controller.abort();
   }, []);
@@ -66,7 +60,10 @@ export default function BrowsePage() {
       const searchable = `${listing.title} ${listing.category} ${listing.location} ${listing.description}`.toLowerCase();
       return (!query || searchable.includes(query))
         && (!selectedCity || listing.location.toLowerCase().includes(selectedCity.toLowerCase()))
-        && (!selectedCategory || listing.category === selectedCategory);
+        && (!selectedType || (
+          (listing.equipment_type ?? (equipmentTypes.includes(listing.category) ? listing.category : 'Other'))
+          === selectedType
+        ));
     });
 
     return results.sort((a, b) => {
@@ -78,12 +75,12 @@ export default function BrowsePage() {
       }
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-  }, [deferredSearchQuery, listings, selectedCategory, selectedCity, sortBy]);
+  }, [deferredSearchQuery, equipmentTypes, listings, selectedType, selectedCity, sortBy]);
 
   function clearFilters() {
     setSearchQuery('');
     setSelectedCity('');
-    setSelectedCategory('');
+    setSelectedType('');
   }
 
   return (
@@ -110,9 +107,9 @@ export default function BrowsePage() {
           <option value="">All locations</option>
           {ghanaCities.map(({ name }) => <option key={name} value={name}>{name}</option>)}
         </select>
-        <select aria-label="Filter by category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
-          <option value="">All categories</option>
-          {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+        <select aria-label="Filter by equipment type" value={selectedType} onChange={(event) => setSelectedType(event.target.value)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
+          <option value="">All equipment types</option>
+          {equipmentTypes.map((type) => <option key={type} value={type}>{type}</option>)}
         </select>
         <select aria-label="Sort listings" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
           <option value="newest">Newest first</option>
@@ -138,7 +135,7 @@ export default function BrowsePage() {
           <p className="mt-1 text-sm text-muted-foreground">
             {listings.length === 0 ? 'Check back soon for equipment listed by owners.' : 'Try changing your search or filters.'}
           </p>
-          {(searchQuery || selectedCity || selectedCategory) && (
+          {(searchQuery || selectedCity || selectedType) && (
             <Button type="button" variant="outline" onClick={clearFilters} className="mt-4">Clear filters</Button>
           )}
         </div>

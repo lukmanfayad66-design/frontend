@@ -2,7 +2,8 @@ import type { Listing, ListingPhoto, PriceUnit, PublicListing } from '@/types';
 
 export type ListingPayload = {
   title: string;
-  category: string;
+  equipment_type: string;
+  other_equipment_type?: string;
   description: string;
   location: string;
   price: string;
@@ -21,6 +22,10 @@ export class ListingApiError extends Error {
 }
 
 const listingsPath = '/api/v1/listings';
+
+export function getEquipmentTypes(signal?: AbortSignal) {
+  return requestJson<string[]>(`${listingsPath}/equipment-types`, undefined, { signal });
+}
 
 export type ListingReportReason = 'incorrect_information' | 'unsafe' | 'inappropriate' | 'other';
 
