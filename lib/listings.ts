@@ -27,6 +27,16 @@ export function getEquipmentTypes(signal?: AbortSignal) {
   return requestJson<string[]>(`${listingsPath}/equipment-types`, undefined, { signal });
 }
 
+export function resolveListingEquipmentType(
+  listing: Pick<Listing, 'equipment_type' | 'category'>,
+  equipmentTypes: string[],
+) {
+  if (listing.equipment_type && equipmentTypes.includes(listing.equipment_type)) {
+    return listing.equipment_type;
+  }
+  return equipmentTypes.includes(listing.category) ? listing.category : 'Other';
+}
+
 export type ListingReportReason = 'incorrect_information' | 'unsafe' | 'inappropriate' | 'other';
 
 export type OwnerListingPhotos = {

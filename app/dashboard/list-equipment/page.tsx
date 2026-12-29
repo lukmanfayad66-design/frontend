@@ -20,6 +20,7 @@ import {
   getListingPhotoUrl,
   getOwnerListing,
   getOwnerListingPhotos,
+  resolveListingEquipmentType,
   updateListing,
   uploadOwnerListingPhoto,
   type ListingPayload,
@@ -66,11 +67,7 @@ export default function ListEquipmentPage() {
       if (signal?.aborted) return;
       setEquipmentTypes(types);
       if (listing && photoCollection) {
-        const type = listing.equipment_type && types.includes(listing.equipment_type)
-          ? listing.equipment_type
-          : types.includes(listing.category)
-            ? listing.category
-            : 'Other';
+        const type = resolveListingEquipmentType(listing, types);
         setTitle(listing.title);
         setEquipmentType(type);
         setOtherEquipmentType(type === 'Other' && listing.category !== 'Other' ? listing.category : '');

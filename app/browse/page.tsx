@@ -8,7 +8,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
-import { getEquipmentTypes, getListingPhotoUrl, getPublicListings, formatListingPrice } from '@/lib/listings';
+import {
+  formatListingPrice,
+  getEquipmentTypes,
+  getListingPhotoUrl,
+  getPublicListings,
+  resolveListingEquipmentType,
+} from '@/lib/listings';
 import type { PublicListing } from '@/types';
 import { ghanaCities } from '@/lib/ghana-cities';
 
@@ -60,10 +66,7 @@ export default function BrowsePage() {
       const searchable = `${listing.title} ${listing.category} ${listing.location} ${listing.description}`.toLowerCase();
       return (!query || searchable.includes(query))
         && (!selectedCity || listing.location.toLowerCase().includes(selectedCity.toLowerCase()))
-        && (!selectedType || (
-          (listing.equipment_type ?? (equipmentTypes.includes(listing.category) ? listing.category : 'Other'))
-          === selectedType
-        ));
+        && (!selectedType || resolveListingEquipmentType(listing, equipmentTypes) === selectedType);
     });
 
     return results.sort((a, b) => {
