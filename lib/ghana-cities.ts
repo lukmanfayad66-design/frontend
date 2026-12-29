@@ -11,12 +11,17 @@ export const ghanaCities = [
   { name: 'Bolgatanga', latitude: 10.7856, longitude: -0.8514 },
 ] as const;
 
+type CityDistance = {
+  city: (typeof ghanaCities)[number];
+  distance: number;
+};
+
 export function findNearestGhanaCity(latitude: number, longitude: number) {
   if (latitude < 4.5 || latitude > 11.3 || longitude < -3.5 || longitude > 1.5) {
     return null;
   }
 
-  return ghanaCities.reduce((nearest, city) => {
+  return ghanaCities.reduce<CityDistance>((nearest, city) => {
     const distance = Math.hypot(latitude - city.latitude, longitude - city.longitude);
     return distance < nearest.distance ? { city, distance } : nearest;
   }, {

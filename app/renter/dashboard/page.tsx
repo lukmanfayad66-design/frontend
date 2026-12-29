@@ -20,7 +20,7 @@ const quickActions = [
 
 export default function RenterDashboardPage() {
   const { user } = useAuth();
-  const firstName = user?.full_name.trim().split(/\s+/)[0] || 'there';
+  const firstName = user?.name.trim().split(/\s+/)[0] || 'there';
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">

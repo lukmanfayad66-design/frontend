@@ -4,8 +4,8 @@
 
 ## Authentication setup
 
-The frontend connects to the StrongHaul FastAPI backend. Copy `.env.local.example` to `.env.local` and set `NEXT_PUBLIC_API_URL` to the backend origin. The local default is `http://localhost:8000`.
+The frontend calls `/api/v1` on its own origin. Next.js rewrites these requests to the FastAPI backend, defaulting to `http://localhost:8000`; set the server-only `STRONGHAUL_API_ORIGIN` variable to the backend origin in deployed environments.
 
-Run the backend from its workspace using its README instructions, then run this app with `npm run dev`. The backend must allow the exact frontend origin in `CORS_ORIGINS` and use a same-site deployment for its `SameSite=Strict` refresh and CSRF cookies. Do not put backend secrets in `NEXT_PUBLIC_*` variables.
+Browser requests use `X-Client-Type: web`. The backend stores the rotating refresh token in a Secure, HttpOnly cookie and protects refresh and logout with a CSRF token. The access token stays in memory. Mobile clients should omit `X-Client-Type` and continue using the JSON refresh-token flow.
 
-Access tokens are kept in memory; the backend refresh cookie is HttpOnly. Registration and login are connected, but email verification, password reset and marketplace listing/booking APIs are not implemented by this auth flow.
+This app is deployed through Netlify. In production, configure `PROXY_IP_SIGNING_SECRET` with the same random value (at least 32 characters) in both the frontend and backend environments. Next.js signs Netlify's `x-nf-client-connection-ip` value for the backend rate limiter; production API requests fail closed when this forwarding is not configured. Never expose this variable through a `NEXT_PUBLIC_*` setting.

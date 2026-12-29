@@ -1,53 +1,53 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
-import { Eye, LoaderCircle, PencilLine, PowerOff, Plus, SearchX } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { useCallback, useEffect, useState } from 'react';
+import { Eye, LoaderCircle, PencilLine, Plus, Power, SearchX } from 'lucide-react';
+import { useAuth } from '@/components/auth/auth-provider';
 import { Badge } from '@/components/ui/badge';
-
-const sampleEquipment = [
-  {
-    id: '1',
-    name: 'CAT 336 Hydraulic Excavator',
-    category: 'Excavators',
-    status: 'Approved',
-    submitted: '09 Oct 2026',
-    image: 'https://images.pexels.com/photos/35846752/pexels-photo-35846752.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-  },
-  {
-    id: '2',
-    name: 'Peterbilt 567 Dump Truck',
-    category: 'Dump Trucks',
-    status: 'Pending',
-    submitted: '15 Oct 2026',
-    image: 'https://images.pexels.com/photos/36656998/pexels-photo-36656998.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-  },
-  {
-    id: '3',
-    name: 'Komatsu D65PX Dozer',
-    category: 'Bulldozers',
-    status: 'Rejected',
-    submitted: '18 Oct 2026',
-    image: 'https://images.pexels.com/photos/416988/pexels-photo-416988.jpeg?auto=compress&cs=tinysrgb&h=650&w=940',
-  },
-];
-
-const statusStyles: Record<string, string> = {
-  Approved: 'bg-success/10 text-success',
-  Pending: 'bg-warning/10 text-warning',
-  Rejected: 'bg-destructive/10 text-destructive',
-};
+import { Button } from '@/components/ui/button';
+import { formatListingPrice, getOwnerListings, isListingLive, setListingActive } from '@/lib/listings';
+import type { Listing } from '@/types';
 
 export default function DashboardEquipmentPage() {
-  const emptyState = sampleEquipment.length === 0;
-  const [pendingDeactivationId, setPendingDeactivationId] = useState<string | null>(null);
+  const { accessToken } = useAuth();
+  const [listings, setListings] = useState<Listing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [pendingId, setPendingId] = useState<string | null>(null);
 
-  async function handleDeactivate(id: string) {
-    setPendingDeactivationId(id);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    setPendingDeactivationId(null);
+  const loadListings = useCallback(async (signal?: AbortSignal) => {
+    if (!accessToken) return;
+    setError('');
+    setIsLoading(true);
+    try {
+      setListings(await getOwnerListings(accessToken, signal));
+    } catch (loadError) {
+      if (signal?.aborted) return;
+      setError(loadError instanceof Error ? loadError.message : 'Could not load your equipment.');
+    } finally {
+      if (!signal?.aborted) setIsLoading(false);
+    }
+  }, [accessToken]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadListings(controller.signal);
+    return () => controller.abort();
+  }, [loadListings]);
+
+  async function handleToggle(listing: Listing) {
+    if (!accessToken) return;
+    setPendingId(listing.id);
+    setError('');
+    try {
+      const updated = await setListingActive(accessToken, listing, !listing.is_active);
+      setListings((current) => current.map((item) => item.id === updated.id ? updated : item));
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : 'Could not update this listing.');
+    } finally {
+      setPendingId(null);
+    }
   }
 
   return (
@@ -59,61 +59,109 @@ export default function DashboardEquipmentPage() {
         </div>
         <Button asChild className="h-11 bg-accent text-accent-foreground hover:bg-accent/90">
           <Link href="/dashboard/list-equipment">
-            <Plus className="mr-2 h-4 w-4" /> List Equipment
+            <Plus className="mr-2 h-4 w-4" /> Add Equipment
           </Link>
         </Button>
       </div>
 
-      {emptyState ? (
+      {error && (
+        <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-destructive">{error}</p>
+          <Button type="button" variant="outline" onClick={() => void loadListings()} className="shrink-0">
+            Try again
+          </Button>
+        </div>
+      )}
+
+      {isLoading ? (
+        <div role="status" className="flex min-h-56 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground">
+          <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Loading your equipment
+        </div>
+      ) : error && listings.length === 0 ? (
+        <div className="rounded-2xl border border-border bg-card p-8 text-center">
+          <p className="text-sm text-muted-foreground">Your equipment could not be loaded.</p>
+          <Button type="button" variant="outline" onClick={() => void loadListings()} className="mt-4">Try again</Button>
+        </div>
+      ) : listings.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card p-10 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-secondary text-primary">
             <SearchX className="h-7 w-7" />
           </div>
           <h2 className="mt-5 text-xl font-bold text-primary">No equipment listed yet</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">
-            Start by listing your first machine. Once approved, it will appear in search results and be available for renter enquiries.
+            Add your first listing to start sharing your equipment with renters.
           </p>
           <Button asChild className="mt-5 h-11 bg-primary text-primary-foreground hover:bg-primary/90">
-            <Link href="/dashboard/list-equipment">List your equipment</Link>
+            <Link href="/dashboard/list-equipment">Add Equipment</Link>
           </Button>
         </div>
       ) : (
         <div className="grid gap-5 xl:grid-cols-2">
-          {sampleEquipment.map((item) => (
-            <article key={item.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-              <div className="relative h-48 w-full overflow-hidden">
-                <Image src={item.image} alt={item.name} fill className="object-cover" />
-              </div>
-              <div className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-lg font-bold text-primary">{item.name}</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">{item.category}</p>
+          {listings.map((listing) => {
+            const isLive = isListingLive(listing);
+            const reviewStatus = listing.review_status;
+            const restricted = ['pending', 'rejected', 'suspended'].includes(
+              reviewStatus?.toLowerCase() ?? '',
+            );
+            const statusLabel = restricted
+              ? reviewStatus
+              : listing.is_active
+                ? 'Active'
+                : 'Inactive';
+
+            return (
+              <article key={listing.id} className="rounded-2xl border border-border bg-card shadow-sm">
+                <div className="p-5">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <h2 className="text-lg font-bold text-primary">{listing.title}</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">{listing.category} · {listing.location}</p>
+                      <p className="mt-3 text-lg font-semibold text-primary">{formatListingPrice(listing)}</p>
+                    </div>
+                    <Badge className={isLive
+                      ? 'w-fit bg-success/10 text-success hover:bg-success/10'
+                      : restricted
+                        ? 'w-fit bg-destructive/10 capitalize text-destructive hover:bg-destructive/10'
+                        : 'w-fit bg-secondary text-muted-foreground hover:bg-secondary'
+                    }>
+                      {statusLabel}
+                    </Badge>
                   </div>
-                  <Badge className={statusStyles[item.status] || 'bg-secondary text-primary'}>{item.status}</Badge>
+                  <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-4 text-sm">
+                    <span className="font-medium text-primary">Review status</span>
+                    <span className="text-muted-foreground">
+                      {reviewStatus || 'Not provided by the listing service'}
+                    </span>
+                  </div>
+                  <div className="mt-5 flex flex-wrap gap-2">
+                    {isLive && (
+                      <Button asChild variant="outline" className="h-10 border-primary text-primary hover:bg-primary hover:text-primary-foreground">
+                        <Link href={`/equipment/${listing.id}`}>
+                          <Eye className="mr-2 h-4 w-4" /> View listing
+                        </Link>
+                      </Button>
+                    )}
+                    <Button asChild variant="outline" className="h-10 border-border hover:bg-secondary">
+                      <Link href={`/dashboard/list-equipment?id=${encodeURIComponent(listing.id)}`}>
+                        <PencilLine className="mr-2 h-4 w-4" /> Edit listing
+                      </Link>
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={() => void handleToggle(listing)}
+                      disabled={pendingId === listing.id || (!listing.is_active && restricted)}
+                      variant="outline"
+                      className="h-10 border-border text-muted-foreground hover:bg-secondary"
+                    >
+                      {pendingId === listing.id
+                        ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Updating...</>
+                        : <><Power className="mr-2 h-4 w-4" /> {listing.is_active ? 'Deactivate' : 'Activate'}</>}
+                    </Button>
+                  </div>
                 </div>
-                <div className="mt-4 flex items-center justify-between border-t border-border pt-4 text-sm text-muted-foreground">
-                  <span>Submitted</span>
-                  <span className="font-medium text-primary">{item.submitted}</span>
-                </div>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <Button asChild variant="outline" className="h-10 border-primary text-primary hover:bg-primary hover:text-primary-foreground">
-                    <Link href={`/equipment/${item.id}`}>
-                      <Eye className="mr-2 h-4 w-4" /> View Listing
-                    </Link>
-                  </Button>
-                  <Button asChild variant="outline" className="h-10 border-border hover:bg-secondary">
-                    <Link href="/dashboard/list-equipment">
-                      <PencilLine className="mr-2 h-4 w-4" /> Edit Listing
-                    </Link>
-                  </Button>
-                  <Button onClick={() => handleDeactivate(item.id)} disabled={pendingDeactivationId === item.id} variant="outline" className="h-10 border-border text-muted-foreground hover:bg-secondary">
-                    {pendingDeactivationId === item.id ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Deactivating...</> : <><PowerOff className="mr-2 h-4 w-4" /> Deactivate Listing</>}
-                  </Button>
-                </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

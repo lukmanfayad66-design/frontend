@@ -1,3 +1,5 @@
+export type PriceUnit = 'hour' | 'day';
+
 export type EquipmentCategory =
   | 'Excavators'
   | 'Dump Trucks'
@@ -11,32 +13,25 @@ export type EquipmentCategory =
   | 'Logistics Trucks'
   | 'Other';
 
-export type EquipmentStatus = 'available' | 'rented' | 'maintenance';
-
 export type Listing = {
   id: string;
   title: string;
-  category: EquipmentCategory;
-  manufacturer: string;
-  model: string;
-  year: number;
-  hourlyRate: number;
-  dailyRate: number;
-  weeklyRate: number;
-  location: string;
-  distanceMiles?: number;
-  status: EquipmentStatus;
-  imageUrl: string;
-  rating: number;
-  reviewsCount: number;
-  ownerName: string;
-  ownerId: string;
+  category: string;
   description: string;
-  specs: Record<string, string>;
+  location: string;
+  price: string;
+  price_unit: PriceUnit;
+  daily_price: string | null;
+  currency: string;
+  is_active?: boolean;
+  owner_id?: string;
+  review_status?: string | null;
+  created_at: string;
+  updated_at?: string;
 };
 
 export type SearchResult = {
   query: string;
   location: string;
-  category: EquipmentCategory | 'All';
+  category: string | 'All';
 };

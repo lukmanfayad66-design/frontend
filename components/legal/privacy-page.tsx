@@ -23,7 +23,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Information We Collect',
     content: (
       <>
-        <p>Registration and authentication forms send account information to StrongHaul’s configured authentication API. Registration collects full name, email address, phone number, account type, password and the renter’s optional marketing-consent selection. The backend stores profile fields and a password hash. Equipment listing, renter enquiry/booking, newsletter, support and safety-report forms remain frontend-only and do not send or store their submissions.</p>
+        <p>Registration and authentication forms send account information to StrongHaul’s configured authentication API. Registration collects full name, email address, phone number, account type, password and the renter’s optional marketing-consent selection. The backend stores profile fields and a password hash. Owner equipment listings are sent to the authenticated listing API. Renter enquiry/booking, newsletter, support and safety-report forms are not connected to backend services.</p>
         <p>Passwords are hashed with Argon2 by the backend and are not intentionally saved in frontend local storage. Authentication uses a short-lived access token held in memory and refresh-session cookies. The backend stores a hash of each refresh token with its account, creation, expiry and revocation information.</p>
         <p>The homepage may ask your browser for location permission. If allowed, the frontend reads device coordinates to estimate a nearby Ghanaian city in the browser; the StrongHaul application does not send or persist those coordinates. Your browser or device location provider may process a location request to provide the coordinates under its own settings and privacy terms; StrongHaul has not identified or verified that provider. A selected or detected city and equipment category may be placed in the Browse page URL when you search.</p>
         <p>When the site or remote image files load, hosting infrastructure and image hosts may process technical request information such as IP address, request time, URL and browser headers. The exact collection and retention depend on the deployed infrastructure and providers and must be confirmed before launch.</p>
@@ -46,8 +46,8 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Equipment Owner Information',
     content: (
       <>
-        <p>Owner registration stores the account profile described above, including the selected owner role and phone number. The role is used to direct the account to the owner workspace. The dashboard still contains sample equipment and business information for demonstration.</p>
-        <p>A working equipment listing submission form is not present. Therefore, this frontend does not currently collect equipment-owner business details, owner-submitted equipment specifications, pricing, availability or photographs through a listing workflow. If a listing service is introduced, StrongHaul should disclose the fields, purposes, visibility and retention before collecting them.</p>
+        <p>Owner registration stores the account profile described above, including the selected owner role and phone number. The role is used to direct the account to the owner workspace. The owner dashboard reads equipment listings from the authenticated listing API; profile editing is not available.</p>
+        <p>Owners can submit and edit equipment title, category, description, location and hourly or daily price. The listing service stores these details and active status. Listing review decisions are not currently returned by the backend, and this frontend does not display a fabricated review status. Equipment photographs are not collected.</p>
       </>
     ),
   },
@@ -56,8 +56,8 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Renter Information',
     content: (
       <>
-        <p>Visitors can browse the sample equipment catalogue without registering. Renter registration uses the same profile fields, plus the optional marketing-consent choice described above. The backend stores this consent selection but no marketing message delivery is implemented.</p>
-        <p>The current application has no working renter enquiry or booking submission flow. It therefore does not collect rental requests, booking details or renter messages through those features. Listing cards and dashboards contain static demonstration data, not a record of actual users or rentals.</p>
+        <p>Visitors can browse active equipment listings from the StrongHaul listing service without registering. Renter registration uses the same profile fields, plus the optional marketing-consent choice described above. The backend stores this consent selection but no marketing message delivery is implemented.</p>
+        <p>The current application has no working renter enquiry or booking submission flow. It therefore does not collect rental requests, booking details or renter messages through those features. No ratings or reviews are provided by the current listing service.</p>
       </>
     ),
   },
@@ -66,8 +66,8 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Equipment Listings and Uploaded Content',
     content: (
       <>
-        <p>Equipment displayed in the current marketplace is sample data maintained in the application source. The listing entry page explains a future workflow, but it does not accept or upload equipment details, photographs or documents.</p>
-        <p>If owner-submitted listings or uploads are enabled later, StrongHaul should explain what is collected, who can view it, how long it is retained, and how owners can correct or remove it. Do not upload sensitive or confidential material into a feature that is only a demo.</p>
+        <p>Equipment displayed in browse, listing details and the owner dashboard is retrieved from the StrongHaul listing service. Owners can submit and update listing information and toggle active status. The service exposes active public listings only; inactive listings are visible only to their owner. Listing photos and document uploads are not supported.</p>
+        <p>The current listing service does not return moderation decisions. Owners should not treat the frontend’s review-status-unavailable message as an approval or rejection.</p>
       </>
     ),
   },
@@ -76,7 +76,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Rental Enquiries and Booking Information',
     content: (
       <>
-        <p>The equipment detail screen displays sample equipment and owner names. Its Contact, Book Now and Request Delivery controls do not submit an enquiry or booking to StrongHaul. No booking or rental transaction service was found in the application.</p>
+        <p>The equipment detail screen displays listing information returned by the public listing service. Contact, booking and delivery request tools are not available. No booking or rental transaction service was found in the application.</p>
         <p>When direct enquiry or booking functionality is implemented, StrongHaul should disclose what information is shared with the relevant owner or renter, when sharing occurs, and what each party controls in the direct rental arrangement.</p>
       </>
     ),

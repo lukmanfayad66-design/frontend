@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   refreshAuthSession,
+  verifyEmailRequest,
   signInRequest,
   signOutRequest,
   type AuthUser,
@@ -22,6 +23,7 @@ type AuthContextValue = {
   accessToken: string | null;
   status: AuthStatus;
   signIn: (email: string, password: string) => Promise<AuthUser>;
+  verifyEmail: (email: string, code: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
 };
 
@@ -116,17 +118,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function verifyEmail(email: string, code: string) {
+    operationVersion.current += 1;
+    setStatus('loading');
+    try {
+      const session = await verifyEmailRequest(email, code);
+      setUser(session.user);
+      setAccessToken(session.accessToken);
+      setExpiresAt(Date.now() + session.expiresIn * 1000);
+      setStatus('authenticated');
+      return session.user;
+    } catch (error) {
+      setUser(null);
+      setAccessToken(null);
+      setExpiresAt(null);
+      setStatus('unauthenticated');
+      throw error;
+    }
+  }
+
   async function signOut() {
     operationVersion.current += 1;
-    await signOutRequest();
-    setUser(null);
-    setAccessToken(null);
-    setExpiresAt(null);
-    setStatus('unauthenticated');
+    try {
+      await signOutRequest();
+    } finally {
+      setUser(null);
+      setAccessToken(null);
+      setExpiresAt(null);
+      setStatus('unauthenticated');
+    }
   }
 
   return (
-    <AuthContext.Provider value={{ user, accessToken, status, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, accessToken, status, signIn, verifyEmail, signOut }}>
       {children}
     </AuthContext.Provider>
   );

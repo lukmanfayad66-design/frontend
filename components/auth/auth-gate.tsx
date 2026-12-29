@@ -25,13 +25,13 @@ export function AuthGate({
       return;
     }
 
-    if (user.account_type !== allowedAccountType) {
-      const fallbackPath = user.account_type === 'owner' ? '/dashboard' : '/renter/dashboard';
+    if (user.role !== allowedAccountType) {
+      const fallbackPath = user.role === 'owner' ? '/dashboard' : '/renter/dashboard';
       router.replace(fallbackPath);
     }
   }, [allowedAccountType, pathname, router, status, user]);
 
-  if (status === 'loading' || !user || user.account_type !== allowedAccountType) {
+  if (status === 'loading' || !user || user.role !== allowedAccountType) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
         <LoaderCircle className="h-5 w-5 animate-spin" aria-label="Checking your account" />

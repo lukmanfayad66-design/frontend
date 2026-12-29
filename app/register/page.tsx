@@ -50,14 +50,14 @@ export default function RegisterPage() {
     setIsSubmitting(true);
     try {
       await registerAccount({
-        full_name: fullName.trim(),
+        name: fullName.trim(),
         email: email.trim(),
         phone: phone.trim(),
         password,
-        account_type: accountType,
+        role: accountType,
         marketing_consent: accountType === 'renter' && marketingConsent,
       });
-      router.push('/login?registered=1');
+      router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Registration failed. Please try again.');
       setIsSubmitting(false);
@@ -126,7 +126,7 @@ export default function RegisterPage() {
             <input
               type="checkbox"
               checked={marketingConsent}
-              onChange={(e) => setMarketingConsent(e.target.checked)}
+              onChange={(event) => setMarketingConsent(event.target.checked)}
               className="mt-0.5 h-4 w-4 accent-accent"
             />
             <span>

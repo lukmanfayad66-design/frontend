@@ -25,7 +25,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/auth-provider';
-import { DashboardProvider, useDashboard } from './dashboard-context';
 
 type DashboardNavItem = {
   label: string;
@@ -42,13 +41,13 @@ type DashboardNavSection = {
 const sections: DashboardNavSection[] = [
   {
     title: 'Overview',
-    items: [{ label: 'Dashboard Overview', href: '/dashboard', icon: Gauge, soon: true }],
+    items: [{ label: 'Dashboard Overview', href: '/dashboard', icon: Gauge }],
   },
   {
     title: 'Equipment Management',
     items: [
-      { label: 'My Equipment', href: '/dashboard/equipment', icon: Package, soon: true },
-      { label: 'List Equipment', href: '/dashboard/list-equipment', icon: Plus, soon: true },
+      { label: 'My Equipment', href: '/dashboard/equipment', icon: Package },
+      { label: 'Add Equipment', href: '/dashboard/list-equipment', icon: Plus },
     ],
   },
   {
@@ -63,7 +62,7 @@ const sections: DashboardNavSection[] = [
     items: [
       { label: 'Notifications', href: '/dashboard/notifications', icon: Bell, soon: true },
       { label: 'Subscription & Billing', href: '/dashboard/subscription', icon: CreditCard, soon: true },
-      { label: 'Account Settings', href: '/dashboard/settings', icon: Settings, soon: true },
+      { label: 'Owner Profile', href: '/dashboard/settings', icon: Settings, soon: true },
     ],
   },
   {
@@ -76,23 +75,18 @@ const sections: DashboardNavSection[] = [
 ];
 
 export function DashboardShell({ children }: { children: ReactNode }) {
-  return (
-    <DashboardProvider>
-      <DashboardFrame>{children}</DashboardFrame>
-    </DashboardProvider>
-  );
+  return <DashboardFrame>{children}</DashboardFrame>;
 }
 
 function DashboardFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { unreadCount } = useDashboard();
   const { user, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState('');
-  const displayName = user?.full_name.trim() || user?.email || 'Equipment owner';
+  const displayName = user?.name.trim() || user?.email || 'Equipment owner';
   const initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
 
   useEffect(() => {
@@ -156,7 +150,7 @@ function DashboardFrame({ children }: { children: ReactNode }) {
                   >
                     {isNavigating ? <LoaderCircle className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" /> : <Icon className="h-4 w-4 shrink-0" />}
                     {!collapsed && <span className="min-w-0 flex-1 truncate">{label}</span>}
-                    {!collapsed && soon && <span className="text-[10px] text-primary-foreground/45">SOON</span>}
+                    {!collapsed && soon && <span className="text-[10px] text-primary-foreground/45">Coming soon</span>}
                   </Link>
                 );
               })}
@@ -209,9 +203,8 @@ function DashboardFrame({ children }: { children: ReactNode }) {
             <span className="text-sm font-semibold text-primary sm:hidden">StrongHaul Owner</span>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/dashboard/notifications" onClick={() => handleNavigation('/dashboard/notifications')} aria-disabled={pendingHref === '/dashboard/notifications'} className={cn('relative flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-primary', pendingHref === '/dashboard/notifications' && 'pointer-events-none opacity-70')} aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}>
+            <Link href="/dashboard/notifications" onClick={() => handleNavigation('/dashboard/notifications')} aria-disabled={pendingHref === '/dashboard/notifications'} className={cn('relative flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-primary', pendingHref === '/dashboard/notifications' && 'pointer-events-none opacity-70')} aria-label="Notifications">
               {pendingHref === '/dashboard/notifications' ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Bell className="h-5 w-5" />}
-              {unreadCount > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent ring-2 ring-card" />}
             </Link>
             <div className="flex items-center gap-2 border-l border-border pl-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary">{initials}</div>

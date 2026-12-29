@@ -1,20 +1,26 @@
 export type AccountType = 'owner' | 'renter';
 
 export type AuthUser = {
-  id: number;
+  id: string;
+  name: string;
   email: string;
-  full_name: string;
-  phone: string;
-  account_type: AccountType;
+  phone: string | null;
+  role: AccountType;
   marketing_consent: boolean;
+  auth_provider: string;
+  is_email_verified: boolean;
+  email_verified_at: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
 };
 
 export type RegistrationPayload = {
-  full_name: string;
+  name: string;
   email: string;
   phone: string;
   password: string;
-  account_type: AccountType;
+  role: AccountType;
   marketing_consent: boolean;
 };
 
@@ -24,32 +30,59 @@ export type AuthSession = {
   user: AuthUser;
 };
 
-type TokenResponse = {
+type AuthResponse = {
   access_token: string;
   token_type: 'bearer';
   expires_in: number;
+  user: AuthUser;
+};
+
+type RegisterResponse = {
+  message: string;
+  email: string;
+  verification_required: boolean;
+  expires_in_seconds: number;
+  resend_after_seconds: number;
+};
+
+type ErrorBody = {
+  detail?: unknown;
+  code?: unknown;
+  email?: unknown;
 };
 
 export class AuthApiError extends Error {
   status: number;
+  code?: string;
+  email?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string, email?: string) {
     super(message);
     this.name = 'AuthApiError';
     this.status = status;
+    this.code = code;
+    this.email = email;
   }
 }
 
-const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/+$/, '');
+const apiBasePath = '/api/v1';
+
+function validationMessage(item: unknown) {
+  if (!item || typeof item !== 'object') return '';
+  const entry = item as Record<string, unknown>;
+  if (typeof entry.message === 'string') return entry.message;
+  return typeof entry.msg === 'string' ? entry.msg : '';
+}
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${apiBaseUrl}${path}`, {
+    response = await fetch(`${apiBasePath}${path}`, {
       ...init,
       credentials: 'include',
       cache: 'no-store',
       headers: {
+        'X-Client-Type': 'web',
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
         ...init.headers,
       },
@@ -59,24 +92,31 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   }
 
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+    const body = await response.json().catch(() => null) as ErrorBody | null;
     const detail = body?.detail;
     const message = typeof detail === 'string'
       ? detail
       : Array.isArray(detail)
-        ? detail.map((item) => typeof item?.msg === 'string' ? item.msg : '').filter(Boolean).join(' ')
+        ? detail.map(validationMessage).filter(Boolean).join(' ')
         : 'Authentication request failed.';
-    throw new AuthApiError(message, response.status);
+    throw new AuthApiError(
+      message,
+      response.status,
+      typeof body?.code === 'string' ? body.code : undefined,
+      typeof body?.email === 'string' ? body.email : undefined,
+    );
   }
 
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 
-async function fetchCurrentUser(accessToken: string) {
-  return requestJson<AuthUser>('/auth/me', {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+function toSession(response: AuthResponse): AuthSession {
+  return {
+    accessToken: response.access_token,
+    expiresIn: response.expires_in,
+    user: response.user,
+  };
 }
 
 async function getCsrfToken() {
@@ -85,56 +125,57 @@ async function getCsrfToken() {
 }
 
 export async function registerAccount(payload: RegistrationPayload) {
-  await requestJson<{ detail: string }>('/auth/register', {
+  return requestJson<RegisterResponse>('/auth/register', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
+export async function verifyEmailRequest(email: string, code: string): Promise<AuthSession> {
+  const response = await requestJson<AuthResponse>('/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
+  });
+  return toSession(response);
+}
+
+export async function resendVerificationCode(email: string) {
+  return requestJson<{ message: string }>('/auth/resend-verification', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
 export async function signInRequest(email: string, password: string): Promise<AuthSession> {
-  const tokens = await requestJson<TokenResponse>('/auth/login', {
+  const response = await requestJson<AuthResponse>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
-
-  try {
-    const user = await fetchCurrentUser(tokens.access_token);
-    return { accessToken: tokens.access_token, expiresIn: tokens.expires_in, user };
-  } catch (error) {
-    await signOutRequest().catch(() => undefined);
-    throw error;
-  }
+  return toSession(response);
 }
 
 export async function refreshAuthSession(): Promise<AuthSession | null> {
   const csrfToken = await getCsrfToken();
   if (!csrfToken) return null;
 
-  let tokens: TokenResponse;
   try {
-    tokens = await requestJson<TokenResponse>('/auth/refresh', {
+    const response = await requestJson<AuthResponse>('/auth/refresh', {
       method: 'POST',
       headers: { 'X-CSRF-Token': csrfToken },
     });
+    return toSession(response);
   } catch (error) {
     if (error instanceof AuthApiError && error.status === 401) return null;
     throw error;
   }
-
-  const user = await fetchCurrentUser(tokens.access_token);
-  return { accessToken: tokens.access_token, expiresIn: tokens.expires_in, user };
 }
 
 export async function signOutRequest() {
   const csrfToken = await getCsrfToken();
   if (!csrfToken) return;
 
-  try {
-    await requestJson<void>('/auth/logout', {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': csrfToken },
-    });
-  } catch (error) {
-    if (!(error instanceof AuthApiError && error.status === 401)) throw error;
-  }
+  await requestJson<void>('/auth/logout', {
+    method: 'POST',
+    headers: { 'X-CSRF-Token': csrfToken },
+  });
 }

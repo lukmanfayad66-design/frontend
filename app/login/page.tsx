@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/components/auth/auth-provider';
+import { AuthApiError } from '@/lib/auth-client';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,7 +24,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (status !== 'authenticated' || !user || redirectingAfterLogin.current) return;
-    router.replace(user.account_type === 'owner' ? '/dashboard' : '/renter/dashboard');
+    router.replace(user.role === 'owner' ? '/dashboard' : '/renter/dashboard');
   }, [router, status, user]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -42,12 +43,16 @@ export default function LoginPage() {
       const requestedPath = searchParams.get('redirect');
       const isOwnerPath = requestedPath === '/dashboard' || requestedPath?.startsWith('/dashboard/');
       const isRenterPath = requestedPath === '/renter/dashboard' || requestedPath?.startsWith('/renter/dashboard/');
-      const destination = signedInUser.account_type === 'owner'
+      const destination = signedInUser.role === 'owner'
         ? isOwnerPath ? requestedPath! : '/dashboard'
         : isRenterPath ? requestedPath! : '/renter/dashboard';
       router.replace(destination);
     } catch (submitError) {
       redirectingAfterLogin.current = false;
+      if (submitError instanceof AuthApiError && submitError.code === 'EMAIL_NOT_VERIFIED') {
+        router.replace(`/verify-email?email=${encodeURIComponent(submitError.email ?? email.trim())}`);
+        return;
+      }
       setError(submitError instanceof Error ? submitError.message : 'Sign in failed. Please try again.');
       setIsSubmitting(false);
       return;
@@ -105,12 +110,6 @@ export default function LoginPage() {
         </div>
 
         {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
-        {searchParams.get('registered') === '1' && (
-          <p role="status" className="rounded-lg bg-success/10 px-3 py-3 text-sm text-success">
-            Registration request accepted. Sign in with your email and password. If this email was already registered, use its existing password.
-          </p>
-        )}
-
         <Button type="submit" disabled={isSubmitting} className="h-12 w-full bg-accent text-base font-semibold text-accent-foreground hover:bg-accent/90">
           {isSubmitting ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Signing in...</> : <>Sign in <ArrowRight className="ml-2 h-4 w-4" /></>}
         </Button>

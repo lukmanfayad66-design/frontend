@@ -1,330 +1,149 @@
 'use client';
 
-import { useDeferredValue, useEffect, useState, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Search,
-  MapPin,
-  Star,
-  SlidersHorizontal,
-  X,
-  ArrowRight,
-  LoaderCircle,
-} from 'lucide-react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { LoaderCircle, MapPin, Search, Truck } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Slider } from '@/components/ui/slider';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import type { EquipmentCategory, Listing } from '@/types';
-import { allListings } from '@/lib/listings';
-import { fadeInUp, fadeInDown, staggerContainer, transition } from '@/lib/animations';
+import { getPublicListings, formatListingPrice } from '@/lib/listings';
+import type { Listing } from '@/types';
 import { ghanaCities } from '@/lib/ghana-cities';
 
-const allCategories: EquipmentCategory[] = [
+const categories = [
   'Excavators',
   'Dump Trucks',
-  'Logistics Trucks',
   'Bulldozers',
   'Wheel Loaders',
   'Cranes',
   'Forklifts',
   'Skid Steers',
   'Telehandlers',
-];
-
-const statusOptions = [
-  { label: 'Available', value: 'available' as const },
-  { label: 'Rented', value: 'rented' as const },
+  'Concrete Mixers',
+  'Logistics Trucks',
+  'Other',
 ];
 
 export default function BrowsePage() {
-  const [showFilters, setShowFilters] = useState(false);
+  const [listings, setListings] = useState<Listing[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
-  const [selectedCategories, setSelectedCategories] = useState<EquipmentCategory[]>([]);
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>(['available']);
-  const [maxDailyRate, setMaxDailyRate] = useState(2500);
-  const [sortBy, setSortBy] = useState('distance');
+  const [selectedCategory, setSelectedCategory] = useState('');
+  const [sortBy, setSortBy] = useState<'newest' | 'price-low' | 'price-high'>('newest');
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
   const deferredSearchQuery = useDeferredValue(searchQuery);
-  const isFiltering = deferredSearchQuery !== searchQuery;
+
+  async function loadListings(signal?: AbortSignal) {
+    setError('');
+    setIsLoading(true);
+    try {
+      setListings(await getPublicListings(signal));
+    } catch (loadError) {
+      if (signal?.aborted) return;
+      setError(loadError instanceof Error ? loadError.message : 'Could not load equipment listings.');
+    } finally {
+      if (!signal?.aborted) setIsLoading(false);
+    }
+  }
 
   useEffect(() => {
+    const controller = new AbortController();
     const params = new URLSearchParams(window.location.search);
     const city = params.get('city');
     const category = params.get('category');
-
-    if (city && ghanaCities.some((item) => item.name === city)) {
-      setSelectedCity(city);
-    }
-    if (category && allCategories.includes(category as EquipmentCategory)) {
-      setSelectedCategories([category as EquipmentCategory]);
-    }
+    if (city && ghanaCities.some((item) => item.name === city)) setSelectedCity(city);
+    if (category && categories.includes(category)) setSelectedCategory(category);
+    void loadListings(controller.signal);
+    return () => controller.abort();
   }, []);
 
   const filtered = useMemo(() => {
-    let results = allListings.filter((l) => {
-      if (deferredSearchQuery) {
-        const q = deferredSearchQuery.toLowerCase();
-        if (
-          !l.title.toLowerCase().includes(q) &&
-          !l.manufacturer.toLowerCase().includes(q) &&
-          !l.location.toLowerCase().includes(q)
-        )
-          return false;
-      }
-      if (selectedCity && !l.location.toLowerCase().includes(selectedCity.toLowerCase()))
-        return false;
-      if (selectedCategories.length > 0 && !selectedCategories.includes(l.category))
-        return false;
-      if (selectedStatuses.length > 0 && !selectedStatuses.includes(l.status))
-        return false;
-      if (l.dailyRate > maxDailyRate) return false;
-      return true;
+    const query = deferredSearchQuery.trim().toLowerCase();
+    const results = listings.filter((listing) => {
+      const searchable = `${listing.title} ${listing.category} ${listing.location} ${listing.description}`.toLowerCase();
+      return (!query || searchable.includes(query))
+        && (!selectedCity || listing.location.toLowerCase().includes(selectedCity.toLowerCase()))
+        && (!selectedCategory || listing.category === selectedCategory);
     });
 
-    results = [...results].sort((a, b) => {
-      switch (sortBy) {
-        case 'price-low':
-          return a.dailyRate - b.dailyRate;
-        case 'price-high':
-          return b.dailyRate - a.dailyRate;
-        case 'rating':
-          return b.rating - a.rating;
-        case 'distance':
-        default:
-          return (a.distanceMiles ?? 999) - (b.distanceMiles ?? 999);
+    return results.sort((a, b) => {
+      if (sortBy === 'price-low' || sortBy === 'price-high') {
+        const unitOrder = a.price_unit.localeCompare(b.price_unit);
+        if (unitOrder !== 0) return unitOrder;
+        const priceDiff = Number(a.price) - Number(b.price);
+        return sortBy === 'price-low' ? priceDiff : -priceDiff;
       }
+      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
+  }, [deferredSearchQuery, listings, selectedCategory, selectedCity, sortBy]);
 
-    return results;
-  }, [deferredSearchQuery, selectedCity, selectedCategories, selectedStatuses, maxDailyRate, sortBy]);
-
-  const toggleCategory = (cat: EquipmentCategory) => {
-    setSelectedCategories((prev) =>
-      prev.includes(cat) ? prev.filter((c) => c !== cat) : [...prev, cat]
-    );
-  };
-
-  const toggleStatus = (status: string) => {
-    setSelectedStatuses((prev) =>
-      prev.includes(status) ? prev.filter((s) => s !== status) : [...prev, status]
-    );
-  };
-
-  const clearAll = () => {
+  function clearFilters() {
     setSearchQuery('');
     setSelectedCity('');
-    setSelectedCategories([]);
-    setSelectedStatuses(['available']);
-    setMaxDailyRate(2500);
-  };
+    setSelectedCategory('');
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      {/* Header */}
       <div className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
-          Browse Equipment
-        </h1>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">Browse Equipment</h1>
         <p className="mt-1 text-muted-foreground">
-          {isFiltering && <LoaderCircle className="mr-2 inline h-4 w-4 animate-spin text-accent" aria-label="Updating results" />} {filtered.length} {filtered.length === 1 ? 'listing' : 'listings'} available{selectedCity ? ` near ${selectedCity}` : ''}
+          {isLoading ? 'Loading available listings...' : `${filtered.length} ${filtered.length === 1 ? 'listing' : 'listings'} available`}
         </p>
       </div>
 
-      {/* Search + filter toggle */}
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+      <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_190px_190px_190px]">
+        <div className="relative sm:col-span-2 lg:col-span-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            type="text"
-            placeholder="Search by name, manufacturer, or location..."
+            type="search"
+            placeholder="Search equipment or location"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(event) => setSearchQuery(event.target.value)}
             className="h-11 pl-10"
           />
         </div>
-        <Button
-          variant="outline"
-          onClick={() => setShowFilters((v) => !v)}
-          className="h-11 shrink-0"
-        >
-          <SlidersHorizontal className="mr-2 h-4 w-4" />
-          Filters
-        </Button>
-        <Select value={sortBy} onValueChange={setSortBy}>
-          <SelectTrigger className="h-11 w-full sm:w-48">
-            <SelectValue placeholder="Sort by" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="distance">Nearest first</SelectItem>
-            <SelectItem value="price-low">Price: Low to High</SelectItem>
-            <SelectItem value="price-high">Price: High to Low</SelectItem>
-            <SelectItem value="rating">Highest rated</SelectItem>
-          </SelectContent>
-        </Select>
+        <select aria-label="Filter by city" value={selectedCity} onChange={(event) => setSelectedCity(event.target.value)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
+          <option value="">All locations</option>
+          {ghanaCities.map(({ name }) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <select aria-label="Filter by category" value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
+          <option value="">All categories</option>
+          {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+        </select>
+        <select aria-label="Sort listings" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
+          <option value="newest">Newest first</option>
+          <option value="price-low">Price: low to high</option>
+          <option value="price-high">Price: high to low</option>
+        </select>
       </div>
 
-      {/* Filter panel */}
-      <AnimatePresence>
-        {showFilters && (
-          <motion.div
-            initial="hidden"
-            animate="visible"
-            exit="hidden"
-            variants={fadeInDown}
-            transition={transition}
-            className="mb-6 overflow-hidden rounded-xl border border-border bg-card p-5"
-          >
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground">Filter Results</h3>
-              <button
-                onClick={clearAll}
-                disabled={isFiltering}
-                className="text-xs font-medium text-accent hover:underline"
-              >
-                Clear all
-              </button>
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-3">
-              {/* Categories */}
-              <div>
-                <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Category
-                </h4>
-                <div className="space-y-2">
-                  {allCategories.map((cat) => (
-                    <div key={cat} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`cat-${cat}`}
-                        checked={selectedCategories.includes(cat)}
-                        onCheckedChange={() => toggleCategory(cat)}
-                      />
-                      <label
-                        htmlFor={`cat-${cat}`}
-                        className="cursor-pointer text-sm text-foreground"
-                      >
-                        {cat}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Status */}
-              <div>
-                <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Status
-                </h4>
-                <div className="space-y-2">
-                  {statusOptions.map((opt) => (
-                    <div key={opt.value} className="flex items-center gap-2">
-                      <Checkbox
-                        id={`status-${opt.value}`}
-                        checked={selectedStatuses.includes(opt.value)}
-                        onCheckedChange={() => toggleStatus(opt.value)}
-                      />
-                      <label
-                        htmlFor={`status-${opt.value}`}
-                        className="cursor-pointer text-sm text-foreground"
-                      >
-                        {opt.label}
-                      </label>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Max daily rate */}
-              <div>
-                <h4 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Max Daily Rate
-                </h4>
-                <div className="space-y-3">
-                  <span className="text-sm font-medium text-foreground">
-                    ${maxDailyRate}/day
-                  </span>
-                  <Slider
-                    value={[maxDailyRate]}
-                    onValueChange={(v) => setMaxDailyRate(v[0])}
-                    min={100}
-                    max={2500}
-                    step={50}
-                  />
-                  <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>$100</span>
-                    <span>$2,500</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Active filter chips */}
-      {(selectedCategories.length > 0 || searchQuery || selectedCity) && (
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          {selectedCity && (
-            <Badge variant="secondary" className="gap-1">
-              Near {selectedCity}
-              <button onClick={() => setSelectedCity('')} aria-label={`Remove ${selectedCity} city filter`}>
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          )}
-          {searchQuery && (
-            <Badge variant="secondary" className="gap-1">
-              &ldquo;{searchQuery}&rdquo;
-              <button onClick={() => setSearchQuery('')} disabled={isFiltering}>
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          )}
-          {selectedCategories.map((cat) => (
-            <Badge key={cat} variant="secondary" className="gap-1">
-              {cat}
-              <button onClick={() => toggleCategory(cat)}>
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          ))}
+      {error ? (
+        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+          <p className="text-sm text-destructive">{error}</p>
+          <Button type="button" variant="outline" onClick={() => void loadListings()} className="mt-4">Try again</Button>
         </div>
-      )}
-
-      {/* Results grid */}
-      {filtered.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-20">
-          <p className="text-lg font-medium text-foreground">No results found</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {selectedCity
-              ? `There are no demo listings tagged to ${selectedCity} yet. Try another city or clear the location filter.`
-              : 'Try adjusting your filters or search query.'}
+      ) : isLoading ? (
+        <div role="status" className="flex min-h-56 items-center justify-center text-muted-foreground">
+          <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Loading equipment
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border py-16 text-center">
+          <p className="text-lg font-medium text-foreground">
+            {listings.length === 0 ? 'No equipment is available yet' : 'No listings match these filters'}
           </p>
-          <Button variant="outline" onClick={clearAll} disabled={isFiltering} className="mt-4">
-            {isFiltering ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Updating filters...</> : 'Clear all filters'}
-          </Button>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {listings.length === 0 ? 'Check back soon for equipment listed by owners.' : 'Try changing your search or filters.'}
+          </p>
+          {(searchQuery || selectedCity || selectedCategory) && (
+            <Button type="button" variant="outline" onClick={clearFilters} className="mt-4">Clear filters</Button>
+          )}
         </div>
       ) : (
-        <motion.div
-          key={`${searchQuery}-${selectedCategories.join()}-${selectedStatuses.join()}-${maxDailyRate}-${sortBy}`}
-          variants={staggerContainer(0.06)}
-          initial="hidden"
-          animate="visible"
-          className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          {filtered.map((listing) => (
-            <BrowseCard key={listing.id} listing={listing} />
-          ))}
-        </motion.div>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((listing) => <BrowseCard key={listing.id} listing={listing} />)}
+        </div>
       )}
     </div>
   );
@@ -332,78 +151,26 @@ export default function BrowsePage() {
 
 function BrowseCard({ listing }: { listing: Listing }) {
   return (
-    <motion.article
-      variants={fadeInUp}
-      transition={transition}
-      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-lg"
-    >
-      <div className="relative aspect-[4/3] overflow-hidden">
-        <img
-          src={listing.imageUrl}
-          alt={listing.title}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-        {listing.status === 'available' ? (
-          <Badge className="absolute left-3 top-3 bg-success text-success-foreground hover:bg-success/90">
-            <span className="mr-1.5 h-2 w-2 rounded-full bg-success-foreground" />
-            Available
-          </Badge>
-        ) : (
-          <Badge className="absolute left-3 top-3 bg-muted text-muted-foreground hover:bg-muted/80">
-            Rented
-          </Badge>
-        )}
-        {listing.distanceMiles != null && (
-          <div className="absolute right-3 top-3 rounded-md bg-primary/80 px-2 py-1 text-xs font-semibold text-primary-foreground backdrop-blur-sm">
-            {listing.distanceMiles} mi
-          </div>
-        )}
+    <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-lg">
+      <div className="flex aspect-[4/3] items-center justify-center bg-secondary/60 text-primary/50" aria-hidden="true">
+        <Truck className="h-16 w-16" />
       </div>
-
       <div className="flex flex-1 flex-col p-4">
-        <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className="font-medium text-accent">{listing.category}</span>
-          <span>&middot;</span>
-          <span>
-            {listing.year} {listing.manufacturer}
-          </span>
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <Badge variant="secondary" className="max-w-[75%] truncate text-accent">{listing.category}</Badge>
+          <Badge className="shrink-0 bg-success/10 text-success hover:bg-success/10">Available</Badge>
         </div>
-        <h3 className="line-clamp-1 text-base font-semibold text-foreground">
-          {listing.title}
-        </h3>
-
-        <div className="mt-1.5 flex items-center gap-1 text-sm text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5" />
-          {listing.location}
-        </div>
-
-        <div className="mt-2 flex items-center gap-1.5">
-          <Star className="h-4 w-4 fill-accent text-accent" />
-          <span className="text-sm font-medium text-foreground">
-            {listing.rating.toFixed(1)}
-          </span>
-          <span className="text-sm text-muted-foreground">
-            ({listing.reviewsCount})
-          </span>
-        </div>
-
-        <div className="mt-4 flex items-end justify-between border-t border-border pt-3">
-          <div>
-            <span className="text-lg font-bold text-foreground">
-              ${listing.dailyRate}
-            </span>
-            <span className="text-sm text-muted-foreground">/day</span>
-          </div>
-          <Button
-            size="sm"
-            variant="outline"
-            className="border-primary/20 text-primary hover:bg-primary hover:text-primary-foreground"
-          >
-            Details
-            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+        <h2 className="line-clamp-2 text-lg font-semibold text-foreground">{listing.title}</h2>
+        <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <MapPin className="h-3.5 w-3.5 shrink-0" /> {listing.location}
+        </p>
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-border pt-3">
+          <span className="font-bold text-foreground">{formatListingPrice(listing)}</span>
+          <Button asChild size="sm" variant="outline" className="shrink-0">
+            <Link href={`/equipment/${listing.id}`}>View details</Link>
           </Button>
         </div>
       </div>
-    </motion.article>
+    </article>
   );
 }
