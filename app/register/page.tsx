@@ -8,23 +8,15 @@ import { AuthShell } from '@/components/auth/auth-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
-import { registerAccount, type AccountType } from '@/lib/auth-client';
-
-const accountTypes: { value: AccountType; label: string; description: string }[] = [
-  { value: 'owner', label: 'Equipment Owner', description: 'List and manage equipment rentals.' },
-  { value: 'renter', label: 'Renter', description: 'Browse, compare and contact owners.' },
-];
+import { registerAccount } from '@/lib/auth-client';
 
 export default function RegisterPage() {
   const router = useRouter();
-  const [accountType, setAccountType] = useState<AccountType>('owner');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [marketingConsent, setMarketingConsent] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -54,8 +46,8 @@ export default function RegisterPage() {
         email: email.trim(),
         phone: phone.trim(),
         password,
-        role: accountType,
-        marketing_consent: accountType === 'renter' && marketingConsent,
+        role: 'owner',
+        marketing_consent: false,
       });
       router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
     } catch (submitError) {
@@ -68,32 +60,9 @@ export default function RegisterPage() {
     <AuthShell
       eyebrow="Create account"
       title="Join Stronghaul"
-      description="Set up your account to browse, list equipment, or manage rentals on the marketplace."
+      description="Create an equipment owner account to list and manage your equipment."
     >
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {accountTypes.map(({ value, label, description }) => (
-            <label
-              key={value}
-              className={cn(
-                'cursor-pointer rounded-xl border p-3 transition-colors hover:border-accent/60',
-                accountType === value ? 'border-accent bg-accent/5 ring-1 ring-accent' : 'border-border'
-              )}
-            >
-              <input
-                type="radio"
-                name="accountType"
-                value={value}
-                checked={accountType === value}
-                onChange={(event) => setAccountType(event.target.value as AccountType)}
-                className="sr-only"
-              />
-              <span className="block text-sm font-semibold text-primary">{label}</span>
-              <span className="mt-1 block text-xs leading-5 text-muted-foreground">{description}</span>
-            </label>
-          ))}
-        </div>
-
         <div className="space-y-2">
           <Label htmlFor="register-name">Full name</Label>
           <Input id="register-name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Kwame Asare" required />
@@ -120,20 +89,6 @@ export default function RegisterPage() {
             <Input id="register-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="Repeat your password" minLength={12} required />
           </div>
         </div>
-
-        {accountType === 'renter' && (
-          <label className="flex items-start gap-3 rounded-xl border border-border bg-secondary/40 p-3 text-sm text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={marketingConsent}
-              onChange={(event) => setMarketingConsent(event.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-accent"
-            />
-            <span>
-              I agree to receive marketplace updates and promotional content. This is optional and not selected by default.
-            </span>
-          </label>
-        )}
 
         {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 

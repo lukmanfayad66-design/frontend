@@ -4,14 +4,13 @@ import { useEffect, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { LoaderCircle } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
-import type { AccountType } from '@/lib/auth-client';
 
 export function AuthGate({
   children,
   allowedAccountType,
 }: {
   children: ReactNode;
-  allowedAccountType: AccountType;
+  allowedAccountType: 'owner';
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -26,8 +25,7 @@ export function AuthGate({
     }
 
     if (user.role !== allowedAccountType) {
-      const fallbackPath = user.role === 'owner' ? '/dashboard' : '/renter/dashboard';
-      router.replace(fallbackPath);
+      router.replace('/browse');
     }
   }, [allowedAccountType, pathname, router, status, user]);
 

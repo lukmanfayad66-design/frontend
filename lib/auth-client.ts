@@ -20,7 +20,7 @@ export type RegistrationPayload = {
   email: string;
   phone: string;
   password: string;
-  role: AccountType;
+  role: 'owner';
   marketing_consent: boolean;
 };
 

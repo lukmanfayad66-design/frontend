@@ -24,7 +24,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (status !== 'authenticated' || !user || redirectingAfterLogin.current) return;
-    router.replace(user.role === 'owner' ? '/dashboard' : '/renter/dashboard');
+    router.replace(user.role === 'owner' ? '/dashboard' : '/browse');
   }, [router, status, user]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -42,10 +42,9 @@ export default function LoginPage() {
       const signedInUser = await signIn(email.trim(), password);
       const requestedPath = searchParams.get('redirect');
       const isOwnerPath = requestedPath === '/dashboard' || requestedPath?.startsWith('/dashboard/');
-      const isRenterPath = requestedPath === '/renter/dashboard' || requestedPath?.startsWith('/renter/dashboard/');
       const destination = signedInUser.role === 'owner'
         ? isOwnerPath ? requestedPath! : '/dashboard'
-        : isRenterPath ? requestedPath! : '/renter/dashboard';
+        : '/browse';
       router.replace(destination);
     } catch (submitError) {
       redirectingAfterLogin.current = false;

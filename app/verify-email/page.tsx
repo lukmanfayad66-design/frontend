@@ -40,7 +40,7 @@ export default function VerifyEmailPage() {
     setIsSubmitting(true);
     try {
       const user = await verifyEmail(email.trim(), code);
-      router.replace(user.role === 'owner' ? '/dashboard' : '/renter/dashboard');
+      router.replace(user.role === 'owner' ? '/dashboard' : '/browse');
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Verification failed. Please try again.');
       setIsSubmitting(false);
