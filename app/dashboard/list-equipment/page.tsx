@@ -1,13 +1,29 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import Image from 'next/image';
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, LoaderCircle, Trash2 } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
-import { getOwnerListing, createListing, updateListing, type ListingPayload } from '@/lib/listings';
-import type { Listing, PriceUnit } from '@/types';
+import {
+  createListing,
+  deleteOwnerListingPhoto,
+  getListingPhotoUrl,
+  getOwnerListing,
+  getOwnerListingPhotos,
+  updateListing,
+  uploadOwnerListingPhoto,
+  type ListingPayload,
+} from '@/lib/listings';
+import type { Listing, ListingPhoto, PriceUnit } from '@/types';
 
 const categories = [
   'Excavators',
@@ -37,13 +53,24 @@ export default function ListEquipmentPage() {
   const [isLoading, setIsLoading] = useState(Boolean(listingId));
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+  const [saveNotice, setSaveNotice] = useState('');
+  const [photos, setPhotos] = useState<ListingPhoto[]>([]);
+  const [photoLimit, setPhotoLimit] = useState<number | null>(null);
+  const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
+  const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
+  const [photoError, setPhotoError] = useState('');
+  const [photoNotice, setPhotoNotice] = useState('');
 
   const loadListing = useCallback(async (signal?: AbortSignal) => {
     if (!listingId || !accessToken) return;
     setIsLoading(true);
     setError('');
     try {
-      const listing: Listing = await getOwnerListing(accessToken, listingId, signal);
+      const [listing, photoCollection]: [Listing, Awaited<ReturnType<typeof getOwnerListingPhotos>>] =
+        await Promise.all([
+          getOwnerListing(accessToken, listingId, signal),
+          getOwnerListingPhotos(accessToken, listingId, signal),
+        ]);
       if (signal?.aborted) return;
       setTitle(listing.title);
       setCategory(listing.category);
@@ -51,6 +78,8 @@ export default function ListEquipmentPage() {
       setLocation(listing.location);
       setPrice(listing.price);
       setPriceUnit(listing.price_unit);
+      setPhotos(photoCollection.photos);
+      setPhotoLimit(photoCollection.max_photos);
     } catch (loadError) {
       if (signal?.aborted) return;
       setError(loadError instanceof Error ? loadError.message : 'Could not load this listing.');
@@ -73,6 +102,7 @@ export default function ListEquipmentPage() {
     }
     setIsSaving(true);
     setError('');
+    setSaveNotice('');
     const payload: ListingPayload = {
       title,
       category,
@@ -84,14 +114,76 @@ export default function ListEquipmentPage() {
     try {
       if (listingId) {
         await updateListing(accessToken, listingId, payload);
+        setSaveNotice('Listing changes saved.');
       } else {
-        await createListing(accessToken, payload);
+        const created = await createListing(accessToken, payload);
+        router.push(`/dashboard/list-equipment?id=${encodeURIComponent(created.id)}`);
+        return;
       }
-      router.push('/dashboard/equipment');
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not save this listing.');
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handlePhotoSelection(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const selectedFiles = Array.from(input.files ?? []);
+    input.value = '';
+    setPhotoError('');
+    setPhotoNotice('');
+
+    if (!listingId || !accessToken || photoLimit === null) {
+      setPhotoError('Save the listing before adding photos.');
+      return;
+    }
+
+    if (photos.length + selectedFiles.length > photoLimit) {
+      setPhotoError(`You can add ${photoLimit} photos total. Remove a photo before adding another.`);
+      return;
+    }
+
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+    const maxSizeBytes = 5 * 1024 * 1024;
+    const invalidFile = selectedFiles.find(
+      (file) => !allowedTypes.has(file.type) || file.size === 0 || file.size > maxSizeBytes,
+    );
+    if (invalidFile) {
+      setPhotoError('Photos must be JPG, PNG, or WebP and no larger than 5 MB each.');
+      return;
+    }
+
+    setIsUploadingPhotos(true);
+    try {
+      let collection = { photos, max_photos: photoLimit };
+      for (const file of selectedFiles) {
+        collection = await uploadOwnerListingPhoto(accessToken, listingId, file);
+        setPhotos(collection.photos);
+        setPhotoLimit(collection.max_photos);
+      }
+      if (selectedFiles.length > 0) setPhotoNotice('Photo upload complete.');
+    } catch (uploadError) {
+      setPhotoError(uploadError instanceof Error ? uploadError.message : 'Could not upload these photos.');
+    } finally {
+      setIsUploadingPhotos(false);
+    }
+  }
+
+  async function handlePhotoDelete(photoId: string) {
+    if (!accessToken || !listingId) return;
+    setDeletingPhotoId(photoId);
+    setPhotoError('');
+    setPhotoNotice('');
+    try {
+      const collection = await deleteOwnerListingPhoto(accessToken, listingId, photoId);
+      setPhotos(collection.photos);
+      setPhotoLimit(collection.max_photos);
+      setPhotoNotice('Photo deleted.');
+    } catch (deleteError) {
+      setPhotoError(deleteError instanceof Error ? deleteError.message : 'Could not delete this photo.');
+    } finally {
+      setDeletingPhotoId(null);
     }
   }
 
@@ -122,6 +214,7 @@ export default function ListEquipmentPage() {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
           {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+          {saveNotice && <p role="status" className="rounded-lg bg-success/10 p-3 text-sm text-success">{saveNotice}</p>}
 
           <label className="block text-sm font-medium text-primary">
             Title
@@ -159,6 +252,77 @@ export default function ListEquipmentPage() {
               </select>
             </label>
           </div>
+
+          <section className="space-y-4 border-t border-border pt-5" aria-labelledby="listing-photos-heading">
+            <div>
+              <h2 id="listing-photos-heading" className="text-lg font-semibold text-primary">Listing photos</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                JPG, PNG, or WebP, up to 5 MB each. Photos are resized and metadata is stripped on upload.
+              </p>
+            </div>
+            {listingId ? (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {photos.length} of {photoLimit ?? '…'} photos
+                </p>
+                {photoError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{photoError}</p>}
+                {photoNotice && <p role="status" className="text-sm text-success">{photoNotice}</p>}
+                {photos.length > 0 ? (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {photos.map((photo, index) => (
+                      <div key={photo.id} className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border">
+                        <Image
+                          src={getListingPhotoUrl(photo.secure_url, 480, 360)}
+                          alt={`${title || 'Equipment'} photo ${index + 1}`}
+                          fill
+                          sizes="(max-width: 640px) 50vw, 33vw"
+                          className="object-cover"
+                        />
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          size="icon"
+                          aria-label={`Delete photo ${index + 1}`}
+                          title={`Delete photo ${index + 1}`}
+                          disabled={deletingPhotoId !== null || isUploadingPhotos}
+                          onClick={() => void handlePhotoDelete(photo.id)}
+                          className="absolute right-2 top-2 h-8 w-8"
+                        >
+                          {deletingPhotoId === photo.id
+                            ? <LoaderCircle className="h-4 w-4 animate-spin" />
+                            : <Trash2 className="h-4 w-4" />}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-lg border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
+                    No photos added yet.
+                  </p>
+                )}
+                <label className="block text-sm font-medium text-primary">
+                  Add photos
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    multiple
+                    disabled={isUploadingPhotos || photoLimit === null || photos.length >= photoLimit}
+                    onChange={(event) => void handlePhotoSelection(event)}
+                    className="mt-2 block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-secondary file:px-4 file:py-2 file:text-sm file:font-medium file:text-primary"
+                  />
+                </label>
+                {isUploadingPhotos && (
+                  <p role="status" className="flex items-center text-sm text-muted-foreground">
+                    <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Uploading photos…
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+                Save the listing first to add photos.
+              </p>
+            )}
+          </section>
 
           <div className="flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
             <Button asChild type="button" variant="outline" className="h-11">
