@@ -24,6 +24,18 @@ export type RegistrationPayload = {
   marketing_consent: boolean;
 };
 
+export type OwnerContact = {
+  phone: string | null;
+  whatsapp_number: string | null;
+  contact_consent_at: string | null;
+};
+
+export type OwnerContactPayload = {
+  phone: string;
+  whatsapp_number: string | null;
+  contact_consent: boolean;
+};
+
 export type AuthSession = {
   accessToken: string;
   expiresIn: number;
@@ -177,5 +189,19 @@ export async function signOutRequest() {
   await requestJson<void>('/auth/logout', {
     method: 'POST',
     headers: { 'X-CSRF-Token': csrfToken },
+  });
+}
+
+export function getOwnerContact(accessToken: string) {
+  return requestJson<OwnerContact>('/users/me/contact', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+}
+
+export function updateOwnerContact(accessToken: string, payload: OwnerContactPayload) {
+  return requestJson<OwnerContact>('/users/me/contact', {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(payload),
   });
 }

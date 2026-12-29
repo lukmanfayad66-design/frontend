@@ -13,7 +13,6 @@ import {
   Gauge,
   Headset,
   Menu,
-  MessageSquare,
   Package,
   Plus,
   Settings,
@@ -51,18 +50,11 @@ const sections: DashboardNavSection[] = [
     ],
   },
   {
-    title: 'Communication',
-    items: [
-      { label: 'Enquiries', href: '/dashboard/enquiries', icon: Headset, soon: true },
-      { label: 'Messages', href: '/dashboard/messages', icon: MessageSquare, soon: true },
-    ],
-  },
-  {
     title: 'Account',
     items: [
       { label: 'Notifications', href: '/dashboard/notifications', icon: Bell, soon: true },
       { label: 'Subscription & Billing', href: '/dashboard/subscription', icon: CreditCard, soon: true },
-      { label: 'Owner Profile', href: '/dashboard/settings', icon: Settings, soon: true },
+      { label: 'Owner Profile', href: '/dashboard/settings', icon: Settings },
     ],
   },
   {

@@ -279,7 +279,7 @@ function ContactSupport() {
           </p>
           <div className="mt-6 flex items-start gap-3 border-l-2 border-accent pl-4 text-sm leading-6 text-muted-foreground">
             <Truck className="mt-1 h-4 w-4 shrink-0 text-accent" />
-            For rental price, availability or booking questions, contact the equipment owner directly through the listing.
+            For rental price or availability, call the owner through the listing. WhatsApp is available when the owner provides a number.
           </div>
         </div>
 

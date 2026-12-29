@@ -6,8 +6,9 @@ import { LoaderCircle, MapPin, Search, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
 import { getPublicListings, formatListingPrice } from '@/lib/listings';
-import type { Listing } from '@/types';
+import type { PublicListing } from '@/types';
 import { ghanaCities } from '@/lib/ghana-cities';
 
 const categories = [
@@ -25,7 +26,7 @@ const categories = [
 ];
 
 export default function BrowsePage() {
-  const [listings, setListings] = useState<Listing[]>([]);
+  const [listings, setListings] = useState<PublicListing[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
@@ -149,7 +150,7 @@ export default function BrowsePage() {
   );
 }
 
-function BrowseCard({ listing }: { listing: Listing }) {
+function BrowseCard({ listing }: { listing: PublicListing }) {
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-lg">
       <div className="flex aspect-[4/3] items-center justify-center bg-secondary/60 text-primary/50" aria-hidden="true">
@@ -170,6 +171,12 @@ function BrowseCard({ listing }: { listing: Listing }) {
             <Link href={`/equipment/${listing.id}`}>View details</Link>
           </Button>
         </div>
+        <ListingContactActions
+          phone={listing.owner_phone}
+          whatsappNumber={listing.owner_whatsapp_number}
+          equipmentName={listing.title}
+          className="mt-3"
+        />
       </div>
     </article>
   );

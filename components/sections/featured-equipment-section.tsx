@@ -6,12 +6,13 @@ import { motion } from 'framer-motion';
 import { ArrowRight, LoaderCircle, MapPin, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
 import { fadeInUp, staggerContainer, transition } from '@/lib/animations';
 import { formatListingPrice, getPublicListings } from '@/lib/listings';
-import type { Listing } from '@/types';
+import type { PublicListing } from '@/types';
 
 export function FeaturedEquipmentSection() {
-  const [listings, setListings] = useState<Listing[]>([]);
+  const [listings, setListings] = useState<PublicListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -90,6 +91,12 @@ export function FeaturedEquipmentSection() {
                     <span className="text-sm font-bold text-foreground">{formatListingPrice(listing)}</span>
                     <Button asChild size="sm" variant="outline"><Link href={`/equipment/${listing.id}`}>View</Link></Button>
                   </div>
+                  <ListingContactActions
+                    phone={listing.owner_phone}
+                    whatsappNumber={listing.owner_whatsapp_number}
+                    equipmentName={listing.title}
+                    className="mt-3"
+                  />
                 </div>
               </motion.article>
             ))}

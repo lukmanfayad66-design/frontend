@@ -114,9 +114,9 @@ export function HeroSection() {
             transition={transition}
             className="mx-auto mt-5 max-w-2xl text-balance text-lg text-primary-foreground/80"
           >
-            Rent excavators, dump trucks, semi trucks, bulldozers, and more from
-            verified owners. Flexible terms, fair pricing, and insurance on
-            every booking.
+            Browse equipment listings and contact owners directly by phone or,
+            when available, WhatsApp. Discuss availability and rental terms with
+            the owner.
           </motion.p>
 
           <motion.form

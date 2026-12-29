@@ -95,7 +95,7 @@ const faqs = [
 	{
 		question: 'Can I promote individual equipment listings?',
 		answer:
-			'Yes. Featured Listing and Extended Featured Listing are optional purchases separate from a subscription. They add a featured badge and promotional placement for a set duration, but do not guarantee rental bookings.',
+			'Yes. Featured Listing and Extended Featured Listing are optional purchases separate from a subscription. They add a featured badge and promotional placement for a set duration, but do not guarantee a rental arrangement.',
 	},
 	{
 		question: 'Do renters pay to browse equipment?',
@@ -105,7 +105,7 @@ const faqs = [
 	{
 		question: 'Does StrongHaul handle equipment bookings?',
 		answer:
-			'Equipment owners manage their own rental prices, availability and bookings. Renters contact owners directly to discuss the rental.',
+			'StrongHaul does not manage bookings or rental payments. Visitors can call owners or contact them on WhatsApp when a number is provided.',
 	},
 	{
 		question: 'How does the free trial work?',
@@ -296,7 +296,7 @@ export default function PricingPage() {
 						</p>
 						<h2 className="mt-2 text-3xl font-bold tracking-tight text-primary">Give a listing extra visibility</h2>
 						<p className="mt-2 text-sm leading-6 text-muted-foreground">
-							Promote individual equipment separately from your subscription. Featured placement does not guarantee rental bookings.
+							Promote individual equipment separately from your subscription. Featured placement does not guarantee a rental arrangement.
 						</p>
 					</div>
 					<div className="mt-7 grid gap-5 md:grid-cols-2">

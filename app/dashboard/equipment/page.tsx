@@ -73,6 +73,15 @@ export default function DashboardEquipmentPage() {
         </div>
       )}
 
+      {listings.some((listing) => listing.is_active && listing.is_public === false) && (
+        <p className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-sm leading-6 text-foreground">
+          Active listings stay hidden until you add a phone number and consent to showing your contact details in{' '}
+          <Link href="/dashboard/settings" className="font-semibold text-primary underline underline-offset-4">
+            Owner Profile
+          </Link>.
+        </p>
+      )}
+
       {isLoading ? (
         <div role="status" className="flex min-h-56 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground">
           <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Loading your equipment
@@ -103,8 +112,11 @@ export default function DashboardEquipmentPage() {
             const restricted = ['pending', 'rejected', 'suspended'].includes(
               reviewStatus?.toLowerCase() ?? '',
             );
+            const contactHidden = listing.is_active && listing.is_public === false;
             const statusLabel = restricted
               ? reviewStatus
+              : contactHidden
+                ? 'Hidden: contact consent required'
               : listing.is_active
                 ? 'Active'
                 : 'Inactive';

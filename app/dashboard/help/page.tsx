@@ -13,7 +13,7 @@ const helpArticles = [
   {
     category: 'Equipment listing',
     title: 'What information should I include in my listing?',
-    content: 'Add the equipment name, category, availability, location, daily rate, photo, and relevant specifications so renters can evaluate the machine quickly.',
+    content: 'Add a title, category, description, location and hourly or daily price. Photos are not available yet. Add a phone number and consent to displaying it before expecting the listing to appear publicly.',
   },
   {
     category: 'Subscription',
@@ -22,8 +22,13 @@ const helpArticles = [
   },
   {
     category: 'General',
-    title: 'Is StrongHaul free for renters?',
-    content: 'Yes. Browsing listings and contacting equipment owners remains free for renters.',
+    title: 'How can visitors contact me?',
+    content: 'Every public listing includes a Call link. Contact on WhatsApp appears only if you add a WhatsApp number in Owner Profile.',
+  },
+  {
+    category: 'Account',
+    title: 'How do I hide my listings?',
+    content: 'Withdraw contact-display consent in Owner Profile. Your active listings will immediately disappear from public browse and detail pages.',
   },
   {
     category: 'Equipment listing',

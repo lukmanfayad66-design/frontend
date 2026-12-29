@@ -23,7 +23,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Information We Collect',
     content: (
       <>
-        <p>Registration and authentication forms send account information to StrongHaul’s configured authentication API. Registration collects full name, email address, phone number, account type, password and the renter’s optional marketing-consent selection. The backend stores profile fields and a password hash. Owner equipment listings are sent to the authenticated listing API. Renter enquiry/booking, newsletter, support and safety-report forms are not connected to backend services.</p>
+        <p>Owner registration and authentication forms send account information to StrongHaul’s configured authentication API, including name, email address, required phone number and password. The backend stores profile fields and a password hash. Owners can also save an optional WhatsApp number and contact-display consent through Owner Profile. Equipment listings and listing reports are sent to the backend.</p>
         <p>Passwords are hashed with Argon2 by the backend and are not intentionally saved in frontend local storage. Authentication uses a short-lived access token held in memory and refresh-session cookies. The backend stores a hash of each refresh token with its account, creation, expiry and revocation information.</p>
         <p>The homepage may ask your browser for location permission. If allowed, the frontend reads device coordinates to estimate a nearby Ghanaian city in the browser; the StrongHaul application does not send or persist those coordinates. Your browser or device location provider may process a location request to provide the coordinates under its own settings and privacy terms; StrongHaul has not identified or verified that provider. A selected or detected city and equipment category may be placed in the Browse page URL when you search.</p>
         <p>When the site or remote image files load, hosting infrastructure and image hosts may process technical request information such as IP address, request time, URL and browser headers. The exact collection and retention depend on the deployed infrastructure and providers and must be confirmed before launch.</p>
@@ -35,7 +35,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Account and Registration Information',
     content: (
       <>
-        <p>Registration collects full name, email address, phone number, account type (equipment owner or renter), and password. Renters may optionally consent to marketplace updates and promotional content; the checkbox is unchecked by default. The backend stores the account profile and consent selection. It stores a password hash generated with Argon2, not the submitted password.</p>
+        <p>Only equipment owners can create accounts. Registration collects full name, email address, required phone number and password. The backend stores the account profile and a password hash generated with Argon2, not the submitted password.</p>
         <p>Sign-in currently uses email and password. On successful sign-in, the backend issues an access token for in-memory frontend use and sets refresh-session cookies. The backend database stores the account and hashed refresh-session records. Account email verification is not implemented, and there is no password-reset endpoint or email delivery provider.</p>
         <p>The frontend removes the old demo auth record from local storage when it initializes. Do not rely on the former demo password or account data as an account in the connected service.</p>
       </>
@@ -46,7 +46,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Equipment Owner Information',
     content: (
       <>
-        <p>Owner registration stores the account profile described above, including the selected owner role and phone number. The role is used to direct the account to the owner workspace. The owner dashboard reads equipment listings from the authenticated listing API; profile editing is not available.</p>
+        <p>Owner registration stores the account profile described above, including the phone number. In Owner Profile, an owner may save a WhatsApp number and explicitly consent to public display of contact details. The backend stores the consent timestamp. Withdrawing consent clears that timestamp and hides all of the owner’s listings from public browsing.</p>
         <p>Owners can submit and edit equipment title, category, description, location and hourly or daily price. The listing service stores these details and active status. Listing review decisions are not currently returned by the backend, and this frontend does not display a fabricated review status. Equipment photographs are not collected.</p>
       </>
     ),
@@ -56,8 +56,8 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Renter Information',
     content: (
       <>
-        <p>Visitors can browse active equipment listings from the StrongHaul listing service without registering. Renter registration uses the same profile fields, plus the optional marketing-consent choice described above. The backend stores this consent selection but no marketing message delivery is implemented.</p>
-        <p>The current application has no working renter enquiry or booking submission flow. It therefore does not collect rental requests, booking details or renter messages through those features. No ratings or reviews are provided by the current listing service.</p>
+        <p>Visitors can browse active, contact-consented equipment listings from the StrongHaul listing service without registering. Visitors are not asked to create renter accounts.</p>
+        <p>StrongHaul does not collect rental requests, booking details or renter messages. A visitor who selects Call or Contact on WhatsApp leaves the website or opens their device’s calling or WhatsApp application; those services process the resulting communication under their own terms. StrongHaul does not manage rental arrangements or payments.</p>
       </>
     ),
   },
@@ -66,18 +66,18 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Equipment Listings and Uploaded Content',
     content: (
       <>
-        <p>Equipment displayed in browse, listing details and the owner dashboard is retrieved from the StrongHaul listing service. Owners can submit and update listing information and toggle active status. The service exposes active public listings only; inactive listings are visible only to their owner. Listing photos and document uploads are not supported.</p>
+        <p>Equipment displayed in browse, listing details and the owner dashboard is retrieved from the StrongHaul listing service. Owners can submit and update listing information and toggle active status. Public listings must be active and the owner must have a phone number and current contact-display consent. The owner’s phone number is displayed to visitors; an optional WhatsApp number is displayed only when provided. Inactive or non-consented listings are visible only to their owner. Listing photos and document uploads are not supported.</p>
         <p>The current listing service does not return moderation decisions. Owners should not treat the frontend’s review-status-unavailable message as an approval or rejection.</p>
       </>
     ),
   },
   {
     id: 'rental-enquiries-and-booking-information',
-    title: 'Rental Enquiries and Booking Information',
+    title: 'Public Contact and Listing Reports',
     content: (
       <>
-        <p>The equipment detail screen displays listing information returned by the public listing service. Contact, booking and delivery request tools are not available. No booking or rental transaction service was found in the application.</p>
-        <p>When direct enquiry or booking functionality is implemented, StrongHaul should disclose what information is shared with the relevant owner or renter, when sharing occurs, and what each party controls in the direct rental arrangement.</p>
+        <p>Public listing details include the phone number the owner consented to display and, when provided, the owner’s WhatsApp number. These details are available to anyone viewing a public listing. Selecting a contact link starts a call or opens WhatsApp outside StrongHaul; StrongHaul does not receive the resulting conversation.</p>
+        <p>The Report listing form sends the listing identifier, selected reason and any optional details to the backend, where the report is stored for review. Report submissions are rate-limited using the request’s client IP address. Do not include personal or sensitive information in report details.</p>
       </>
     ),
   },
@@ -98,7 +98,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     content: (
       <>
         <p>Account information is used by the authentication backend to create accounts, verify credentials, maintain refresh sessions and return the user profile and role for dashboard routing. Browser geolocation, if permitted, is used locally to estimate a city for the homepage search. Search filters, FAQ searches and form validation operate in browser state.</p>
-        <p>Newsletter, Help Center support and safety-report forms currently validate input only; they do not send or store submissions. Notifications and equipment dashboards contain sample content. There is no implemented marketing delivery, notification, analytics, advertising, equipment enquiry or booking integration identified in the application.</p>
+        <p>Listing reports are stored by the backend for review and rate-limited using the request’s client IP address. The separate Help Center support form does not send or store submissions. Notifications and subscription features are not connected to backend services. StrongHaul does not provide an equipment enquiry, booking or rental-payment service.</p>
         <p>Before production launch, StrongHaul should document each actual purpose and lawful basis, collect only necessary information, keep it accurate, and ensure the purpose is communicated clearly in accordance with Act 843 and other applicable law.</p>
       </>
     ),
@@ -108,9 +108,9 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'How We Share Personal Information',
     content: (
       <>
-        <p>Account registration and authentication data is sent to and stored by the connected StrongHaul authentication backend. Account information is not currently shared with equipment owners or renters through an enquiry or booking workflow because those features are not connected. The app code does not show a personal-information sale or a configured third-party analytics, notification or advertising provider.</p>
+        <p>Account registration and authentication data is sent to and stored by the connected StrongHaul authentication backend. When an owner consents to contact display, their phone number and optional WhatsApp number are shared with every visitor to their active public listings. If a visitor submits a listing report, the report content is sent to and stored by the backend. The app code does not show a personal-information sale or a configured third-party analytics, notification or advertising provider.</p>
         <p>Technical information may be processed by the production hosting or CDN provider once deployed, and by remote image hosts when a browser requests their images. Actual providers, instructions, contracts, locations and log retention have not been verified.</p>
-        <p>If owner/renter contact features, hosting processors or other integrations are introduced, information should be shared only as needed for a stated purpose, protected by appropriate safeguards and described here. Information may also need to be disclosed where required by law or a valid legal process, subject to applicable requirements.</p>
+        <p>Information may also need to be disclosed where required by law or a valid legal process, subject to applicable requirements. Owners can withdraw contact-display consent through Owner Profile; withdrawal removes their listings from public browse and detail pages.</p>
       </>
     ),
   },
@@ -193,7 +193,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Marketing and Notifications',
     content: (
       <>
-        <p>Renter registration includes an optional marketing-consent checkbox that is unchecked by default. The selection is stored in the backend account profile, but no promotional messages are sent and no email, SMS, push-notification or notification-delivery provider is configured.</p>
+        <p>Owner registration may include an optional marketing-consent choice. Its selection is stored in the backend account profile, but no promotional messages are sent and no email, SMS, push-notification or notification-delivery provider is configured.</p>
         <p>If StrongHaul later sends marketing communications, it should do so only with an appropriate legal basis and required consent, explain how to opt out, and honor withdrawal or objection requests. Transactional or service notifications should be separately described and implemented before being promised.</p>
       </>
     ),
@@ -266,7 +266,7 @@ export function PrivacyPage() {
           <h1 className="mt-4 text-4xl font-bold tracking-tight text-primary sm:text-5xl">Privacy Policy</h1>
           <p className="mt-4 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>
           <p className="mt-5 max-w-3xl border-l-2 border-warning bg-warning/10 px-4 py-3 text-sm leading-6 text-foreground">
-            Authentication is connected to the backend, but listing, enquiry, booking and support flows remain frontend prototypes. This policy requires review by a qualified Ghanaian privacy lawyer and confirmation against live hosting and backend practices before public launch.
+            Owner registration, listing management, public contact consent and listing reports are connected to the backend. Help Center support and subscription workflows remain prototypes. This policy requires review by a qualified Ghanaian privacy lawyer and confirmation against live hosting and backend practices before public launch.
           </p>
           <div className="mt-4 flex max-w-3xl items-start gap-3 border border-destructive/25 bg-destructive/5 p-4 text-sm leading-6 text-foreground">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />

@@ -32,9 +32,9 @@ export const helpCategories: HelpCategory[] = [
   },
   {
     id: 'rentals-bookings',
-    title: 'Rentals and Bookings',
-    description: 'Learn how renters and owners coordinate a rental directly.',
-    topics: ['Arrange a rental', 'Confirm availability', 'Discuss duration', 'Agree on arrangements'],
+    title: 'Direct Contact and Safety',
+    description: 'Contact owners directly and take care when discussing rental arrangements.',
+    topics: ['Call an owner', 'Contact on WhatsApp', 'Confirm rental terms', 'Report a listing'],
   },
   {
     id: 'equipment-owners',
@@ -75,7 +75,7 @@ export const helpFaqs: HelpFaq[] = [
   },
   {
     question: 'How do I create an account or sign in?',
-    answer: 'Use the registration page to choose an Equipment Owner or Renter account, or use the sign-in page if you already have an account. Account flows currently demonstrate the frontend only and are not backed by production authentication.',
+    answer: 'Only equipment owners can create accounts. Visitors can browse listings and contact owners without signing in.',
     categoryId: 'getting-started',
   },
   {
@@ -85,7 +85,7 @@ export const helpFaqs: HelpFaq[] = [
   },
   {
     question: 'How do I rent equipment?',
-    answer: 'Browse available listings, compare the equipment details and location, then contact the equipment owner to discuss availability and terms. The owner and renter arrange the rental directly.',
+    answer: 'Browse available listings, then use Call or, when offered, Contact on WhatsApp to discuss availability and terms directly with the owner. StrongHaul does not arrange bookings or process rental payments.',
     categoryId: 'renters',
   },
   {
@@ -95,17 +95,17 @@ export const helpFaqs: HelpFaq[] = [
   },
   {
     question: 'How do I contact equipment owners directly?',
-    answer: 'Use the contact details or contact action shown on the equipment listing, when available. You can browse without creating an account. StrongHaul does not guarantee that an owner will respond.',
+    answer: 'Every public listing has a Call link. Contact on WhatsApp appears only when the owner has provided a WhatsApp number. You do not need an account to browse or contact an owner.',
     categoryId: 'finding-equipment',
   },
   {
     question: 'How do I list my equipment?',
-    answer: 'Equipment owners need an owner account to access the owner workspace. The listing entry page is available in the frontend, but the full listing submission workflow is still being developed.',
+    answer: 'Sign in to an equipment owner account and use Add Equipment. To make active listings public, add a phone number and explicitly consent to displaying your contact details in Owner Profile.',
     categoryId: 'listing-equipment',
   },
   {
     question: 'What information should an equipment listing include?',
-    answer: 'Prepare the equipment name, category, make and model, location, specifications, availability, rental price and clear photographs. Accurate details help potential renters understand the equipment. The full submission form is not yet available in the current frontend.',
+    answer: 'Provide a clear title, category, description, location and hourly or daily price. Photographs are not currently supported. Keep listing information accurate and current.',
     categoryId: 'listing-equipment',
   },
   {
@@ -120,22 +120,22 @@ export const helpFaqs: HelpFaq[] = [
   },
   {
     question: 'Does StrongHaul handle rental payments or bookings?',
-    answer: 'The current StrongHaul frontend does not process rental payments or manage booking transactions. Renters and owners discuss payment, availability, duration and other rental terms directly.',
+    answer: 'No. StrongHaul does not process rental payments or manage bookings. Owners and potential renters discuss availability, duration, payment and other terms directly.',
     categoryId: 'rentals-bookings',
   },
   {
     question: 'What happens if an equipment owner does not respond?',
-    answer: 'StrongHaul cannot guarantee a response time. You may follow up using the contact details on the listing or consider another suitable listing. If you encounter a website issue, use the support form below; it is not connected to a support system yet.',
+    answer: 'StrongHaul cannot guarantee a response time. You may follow up using the listing’s Call or WhatsApp link, if available, or consider another listing.',
     categoryId: 'renters',
   },
   {
     question: 'How can I report a problem or suspicious activity?',
-    answer: 'Use the support form below to prepare a report. It currently validates the information in your browser but does not send or store a support request because no support backend is connected.',
+    answer: 'Use Report listing on the equipment detail page. Reports are rate-limited and sent to StrongHaul for review. The separate support form is not connected to a support system.',
     categoryId: 'technical-support',
   },
   {
     question: 'How do I update account details or a password?',
-    answer: 'Account settings and password screens are frontend interfaces only at this stage. Changes are not saved to an account service. Avoid entering sensitive credentials into this demonstration.',
+    answer: 'Use Owner Profile to update your required phone number, optional WhatsApp number and public-contact consent. Password changes are not currently available in the owner workspace.',
     categoryId: 'account-security',
   },
 ];

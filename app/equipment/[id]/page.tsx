@@ -1,21 +1,34 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, LoaderCircle, MapPin, Truck } from 'lucide-react';
+import { ArrowLeft, Flag, LoaderCircle, MapPin, ShieldCheck, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { formatListingPrice, getPublicListing, ListingApiError } from '@/lib/listings';
-import type { Listing } from '@/types';
+import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
+import {
+  formatListingPrice,
+  getPublicListing,
+  ListingApiError,
+  reportListing,
+  type ListingReportReason,
+} from '@/lib/listings';
+import type { PublicListing } from '@/types';
 
 export default function EquipmentDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
-  const [listing, setListing] = useState<Listing | null>(null);
+  const [listing, setListing] = useState<PublicListing | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [isUnavailable, setIsUnavailable] = useState(false);
+  const [isReportFormOpen, setIsReportFormOpen] = useState(false);
+  const [reportReason, setReportReason] = useState<ListingReportReason>('incorrect_information');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportError, setReportError] = useState('');
+  const [reportNotice, setReportNotice] = useState('');
+  const [isReporting, setIsReporting] = useState(false);
 
   const loadListing = useCallback(async (signal?: AbortSignal) => {
     setError('');
@@ -32,6 +45,24 @@ export default function EquipmentDetailPage() {
       if (!signal?.aborted) setIsLoading(false);
     }
   }, [id]);
+
+  async function handleReportSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!listing) return;
+    setIsReporting(true);
+    setReportError('');
+    setReportNotice('');
+    try {
+      await reportListing(listing.id, { reason: reportReason, details: reportDetails.trim() });
+      setReportNotice('Report submitted. Thank you for flagging this listing.');
+      setReportDetails('');
+      setIsReportFormOpen(false);
+    } catch (reportFailure) {
+      setReportError(reportFailure instanceof Error ? reportFailure.message : 'Could not submit the report.');
+    } finally {
+      setIsReporting(false);
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,13 +97,75 @@ export default function EquipmentDetailPage() {
               </p>
               <h2 className="mt-8 text-lg font-semibold text-primary">Description</h2>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{listing.description}</p>
+              <div className="mt-8 rounded-xl border border-accent/30 bg-accent/5 p-4">
+                <h2 className="flex items-center gap-2 font-semibold text-primary">
+                  <ShieldCheck className="h-5 w-5 text-accent" /> Stay safe
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                  Verify the equipment, owner and rental terms before making arrangements. StrongHaul does not handle
+                  rental payments or agreements. Report suspicious or inaccurate listings here.
+                </p>
+              </div>
+              <div className="mt-5">
+                {reportNotice && <p role="status" className="mb-3 text-sm text-success">{reportNotice}</p>}
+                {reportError && <p role="alert" className="mb-3 text-sm text-destructive">{reportError}</p>}
+                {!isReportFormOpen ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setReportError('');
+                      setIsReportFormOpen(true);
+                    }}
+                  >
+                    <Flag className="mr-2 h-4 w-4" /> Report listing
+                  </Button>
+                ) : (
+                  <form onSubmit={handleReportSubmit} className="space-y-3 rounded-xl border border-border p-4">
+                    <label htmlFor="report-reason" className="block text-sm font-medium text-foreground">Why are you reporting this listing?</label>
+                    <select
+                      id="report-reason"
+                      value={reportReason}
+                      onChange={(event) => setReportReason(event.target.value as ListingReportReason)}
+                      className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    >
+                      <option value="incorrect_information">Incorrect information</option>
+                      <option value="unsafe">Safety concern</option>
+                      <option value="inappropriate">Inappropriate content</option>
+                      <option value="other">Other</option>
+                    </select>
+                    <label htmlFor="report-details" className="block text-sm font-medium text-foreground">Details (optional)</label>
+                    <textarea
+                      id="report-details"
+                      value={reportDetails}
+                      onChange={(event) => setReportDetails(event.target.value)}
+                      maxLength={1000}
+                      placeholder="Describe the issue without sharing personal information"
+                      rows={3}
+                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" disabled={isReporting}>
+                        {isReporting ? 'Submitting...' : 'Submit report'}
+                      </Button>
+                      <Button type="button" variant="outline" onClick={() => setIsReportFormOpen(false)} disabled={isReporting}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                )}
+                <p className="mt-2 text-xs text-muted-foreground">Reports are rate-limited to help prevent abuse.</p>
+              </div>
             </div>
             <aside className="h-fit rounded-xl border border-border bg-background p-5">
               <p className="text-sm text-muted-foreground">Rental price</p>
               <p className="mt-2 text-2xl font-bold text-primary">{formatListingPrice(listing)}</p>
-              <p className="mt-4 text-sm leading-6 text-muted-foreground">
-                Contact and booking tools are not available yet.
-              </p>
+              <ListingContactActions
+                phone={listing.owner_phone}
+                whatsappNumber={listing.owner_whatsapp_number}
+                equipmentName={listing.title}
+                className="mt-5"
+              />
               <Button asChild variant="outline" className="mt-5 w-full">
                 <Link href="/browse">Browse other equipment</Link>
               </Button>

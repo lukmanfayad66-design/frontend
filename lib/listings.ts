@@ -1,4 +1,4 @@
-import type { Listing, PriceUnit } from '@/types';
+import type { Listing, PriceUnit, PublicListing } from '@/types';
 
 export type ListingPayload = {
   title: string;
@@ -21,6 +21,8 @@ export class ListingApiError extends Error {
 }
 
 const listingsPath = '/api/v1/listings';
+
+export type ListingReportReason = 'incorrect_information' | 'unsafe' | 'inappropriate' | 'other';
 
 async function requestJson<T>(path: string, accessToken?: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
@@ -58,18 +60,29 @@ async function requestJson<T>(path: string, accessToken?: string, init: RequestI
 }
 
 export function getPublicListings(signal?: AbortSignal) {
-  return requestJson<Listing[]>(listingsPath, undefined, { signal })
+  return requestJson<PublicListing[]>(listingsPath, undefined, { signal })
     .then((listings) => listings.filter(isListingLive));
 }
 
 export function getPublicListing(id: string, signal?: AbortSignal) {
-  return requestJson<Listing>(`${listingsPath}/${encodeURIComponent(id)}`, undefined, { signal })
+  return requestJson<PublicListing>(`${listingsPath}/${encodeURIComponent(id)}`, undefined, { signal })
     .then((listing) => {
       if (!isListingLive(listing)) {
         throw new ListingApiError('This listing is not available.', 404);
       }
       return listing;
     });
+}
+
+export function reportListing(
+  id: string,
+  payload: { reason: ListingReportReason; details: string },
+) {
+  return requestJson<{ message: string }>(
+    `${listingsPath}/${encodeURIComponent(id)}/reports`,
+    undefined,
+    { method: 'POST', body: JSON.stringify(payload) },
+  );
 }
 
 export function getOwnerListings(accessToken: string, signal?: AbortSignal) {
@@ -109,6 +122,7 @@ export function setListingActive(accessToken: string, listing: Listing, active: 
 
 export function isListingLive(listing: Listing) {
   if (listing.is_active === false) return false;
+  if (listing.is_public === false) return false;
   const reviewStatus = listing.review_status?.toLowerCase();
   return !reviewStatus || reviewStatus === 'approved';
 }

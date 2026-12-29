@@ -1,14 +1,14 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowRight, ShieldCheck, CheckCircle2, CalendarCheck } from 'lucide-react';
+import { ArrowRight, Phone, CheckCircle2, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { fadeInUp, staggerContainer, transition } from '@/lib/animations';
 
 const perks = [
-  { icon: ShieldCheck, label: 'Insured bookings' },
+  { icon: Phone, label: 'Direct owner contact' },
   { icon: CheckCircle2, label: 'No listing fees' },
-  { icon: CalendarCheck, label: 'Flexible scheduling' },
+  { icon: MessageCircle, label: 'Call or WhatsApp' },
 ];
 
 export function CTASection() {
@@ -39,9 +39,8 @@ export function CTASection() {
               transition={transition}
               className="mt-4 text-balance text-lg text-primary-foreground/80"
             >
-              List your machinery or trucks in minutes. Set your own rates,
-              manage your calendar, and get paid securely. Stronghaul handles
-              the rest.
+              List your machinery or trucks, set your own rates, and share
+              contact details only when you explicitly consent.
             </motion.p>
 
             <motion.div

@@ -35,7 +35,7 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
       <>
         <p>You must have the legal capacity to enter into binding agreements under the laws that apply to you. A person under the applicable legal age may use StrongHaul only with legally valid authorization and where permitted by law.</p>
         <p>When registering, provide accurate, current and complete information, and update it if it changes. Do not impersonate another person or business, or create an account using information you are not authorized to use.</p>
-        <p>You are responsible for protecting your account credentials and for activity carried out through your account, subject to applicable law. Do not share your password. Notify StrongHaul promptly if you suspect unauthorized access or account use. StrongHaul currently supports email-and-password registration and sign-in; email verification and password reset are not implemented. Equipment listing, booking, payments and support workflows remain separate and may not be available through the current version.</p>
+        <p>You are responsible for protecting your account credentials and for activity carried out through your account, subject to applicable law. Do not share your password. Notify StrongHaul promptly if you suspect unauthorized access or account use. Only equipment owners may create accounts; visitors can browse listings without signing in. StrongHaul does not arrange bookings or process rental payments.</p>
       </>
     ),
   },
@@ -44,8 +44,8 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
     title: 'How StrongHaul Works',
     content: (
       <>
-        <p>StrongHaul provides an online marketplace where equipment owners may publish listings and renters may browse equipment and contact owners. Browsing available listings does not require an account.</p>
-        <p>Owners and renters independently discuss and agree on any rental arrangement, including price, availability, delivery, use and return of the equipment. StrongHaul does not automatically become a party to an agreement between an owner and a renter, and a listing or enquiry does not itself create a rental agreement.</p>
+        <p>StrongHaul provides an online marketplace where equipment owners may publish listings and visitors may browse equipment and contact owners. Browsing available listings does not require an account. Every public listing provides a call link; a WhatsApp link is shown only when the owner provides a WhatsApp number.</p>
+        <p>Owners and potential renters independently discuss and agree on any rental arrangement, including price, availability, delivery, use and return of the equipment. StrongHaul does not automatically become a party to an agreement between an owner and a potential renter, and a listing or direct contact does not itself create a rental agreement.</p>
         <p>StrongHaul does not own, possess, operate or provide the listed equipment, and does not control whether an owner or renter proceeds with a proposed arrangement.</p>
       </>
     ),
@@ -62,7 +62,8 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
           <li>Use genuine photographs that represent the listed equipment.</li>
           <li>Disclose known defects, damage, mechanical issues and material operating limitations.</li>
           <li>Maintain the equipment appropriately and provide relevant operating instructions and information.</li>
-          <li>Respond honestly to enquiries and communicate material changes to availability or condition.</li>
+          <li>Respond honestly to direct contact and communicate material changes to availability or condition.</li>
+          <li>Provide a valid phone number and explicitly consent before displaying it on public listings. WhatsApp contact is optional; withdraw consent through Owner Profile to hide listings.</li>
           <li>Comply with applicable laws, regulations and safety requirements.</li>
           <li>Honor rental arrangements you independently accept and communicate their terms clearly.</li>
         </ul>
@@ -113,7 +114,7 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
           <li>Maintenance, fuel, damage, loss and reporting responsibilities.</li>
           <li>Cancellation conditions and any other agreed charges.</li>
         </ul>
-        <p>StrongHaul does not automatically guarantee that an enquiry or rental request will result in a booking. Owners and renters are responsible for confirming that their agreement is clear and lawful.</p>
+        <p>StrongHaul does not arrange or guarantee a rental. Owners and potential renters are responsible for confirming that their agreement is clear and lawful.</p>
       </>
     ),
   },
@@ -199,7 +200,7 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
           <li>The condition, safety, legality, quality or suitability of equipment.</li>
           <li>Equipment availability or the accuracy or completeness of a listing.</li>
           <li>The conduct, statements or ability of an owner or renter.</li>
-          <li>That an enquiry will receive a response or result in a rental.</li>
+          <li>That an owner will respond to a call or WhatsApp contact or that contact will result in a rental.</li>
           <li>The formation, performance, payment or outcome of a private rental agreement.</li>
         </ul>
         <p>To the extent permitted by applicable law, StrongHaul will not be liable for indirect or consequential loss arising from a user’s dealings with another user or use of equipment. Nothing in these Terms excludes or limits liability, rights or remedies that cannot lawfully be excluded or limited, including any mandatory protections under Ghanaian law.</p>
