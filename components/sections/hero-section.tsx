@@ -14,22 +14,9 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import type { EquipmentCategory } from '@/types';
 import { fadeInUp, staggerContainer, transition } from '@/lib/animations';
 import { findNearestGhanaCity, ghanaCities } from '@/lib/ghana-cities';
-
-const categories: (EquipmentCategory | 'All')[] = [
-  'All',
-  'Excavators',
-  'Dump Trucks',
-  'Logistics Trucks',
-  'Bulldozers',
-  'Wheel Loaders',
-  'Cranes',
-  'Forklifts',
-  'Skid Steers',
-  'Telehandlers',
-];
+import { getEquipmentTypes } from '@/lib/listings';
 
 const stats = [
   { icon: Wrench, label: 'Listings', value: '12,000+' },
@@ -42,7 +29,23 @@ export function HeroSection() {
   const router = useRouter();
   const [city, setCity] = useState('all');
   const [category, setCategory] = useState<string>('All');
+  const [equipmentTypes, setEquipmentTypes] = useState<string[]>([]);
+  const [typeLoadError, setTypeLoadError] = useState('');
   const [locationStatus, setLocationStatus] = useState('Detecting your city...');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getEquipmentTypes(controller.signal)
+      .then(setEquipmentTypes)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setTypeLoadError(
+            error instanceof Error ? error.message : 'Could not load equipment types.',
+          );
+        }
+      });
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (!navigator.geolocation) {
@@ -69,7 +72,7 @@ export function HeroSection() {
     event.preventDefault();
     const params = new URLSearchParams();
     if (city !== 'all') params.set('city', city);
-    if (category !== 'All') params.set('category', category);
+    if (category !== 'All') params.set('type', category);
     router.push(`/browse${params.size ? `?${params.toString()}` : ''}`);
   }
 
@@ -150,9 +153,10 @@ export function HeroSection() {
                     <SelectValue placeholder="Equipment type" />
                   </SelectTrigger>
                   <SelectContent>
-                    {categories.map((cat) => (
+                    <SelectItem value="All">All Equipment</SelectItem>
+                    {equipmentTypes.map((cat) => (
                       <SelectItem key={cat} value={cat}>
-                        {cat === 'All' ? 'All Equipment' : cat}
+                        {cat}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -174,17 +178,23 @@ export function HeroSection() {
                 <LocateFixed className="h-3.5 w-3.5" /> {locationStatus}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Popular:</span>
-                {['Excavators', 'Dump Trucks', 'Logistics Trucks', 'Skid Steers'].map((tag) => (
+                {typeLoadError ? (
+                  <p role="alert" className="text-xs text-destructive">{typeLoadError}</p>
+                ) : (
+                  <>
+                    <span className="text-xs font-medium text-muted-foreground">Equipment types:</span>
+                    {equipmentTypes.slice(0, 4).map((tag) => (
                   <button
                     key={tag}
                     type="button"
-                    onClick={() => setCategory(tag as EquipmentCategory)}
+                    onClick={() => setCategory(tag)}
                     className="rounded-full border border-border bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:border-accent hover:text-accent"
                   >
                     {tag}
                   </button>
-                ))}
+                    ))}
+                  </>
+                )}
               </div>
             </div>
           </motion.form>
