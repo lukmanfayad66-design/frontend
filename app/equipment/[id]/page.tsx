@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Flag, LoaderCircle, MapPin, ShieldCheck, Truck } from 'lucide-react';
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
 import {
   formatListingPrice,
+  getListingPhotoUrl,
   getPublicListing,
   ListingApiError,
   reportListing,
@@ -82,9 +84,39 @@ export default function EquipmentDetailPage() {
         </div>
       ) : listing ? (
         <article className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          <div className="flex min-h-64 items-center justify-center bg-secondary/60 text-primary/50 sm:min-h-80" aria-hidden="true">
-            <Truck className="h-24 w-24" />
-          </div>
+          {listing.photos?.length ? (
+            <div className="grid gap-2 bg-secondary/60 p-2 sm:grid-cols-[2fr_1fr]">
+              <div className="relative min-h-64 overflow-hidden rounded-lg sm:min-h-80">
+                <Image
+                  src={getListingPhotoUrl(listing.photos[0].secure_url, 1280, 960)}
+                  alt={`${listing.title} photo 1`}
+                  fill
+                  sizes="(max-width: 640px) 100vw, 66vw"
+                  className="object-cover"
+                  priority
+                />
+              </div>
+              {listing.photos.length > 1 ? (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
+                  {listing.photos.slice(1).map((photo, index) => (
+                    <div key={photo.id} className="relative min-h-36 overflow-hidden rounded-lg sm:min-h-0">
+                      <Image
+                        src={getListingPhotoUrl(photo.secure_url, 640, 480)}
+                        alt={`${listing.title} photo ${index + 2}`}
+                        fill
+                        sizes="(max-width: 640px) 50vw, 33vw"
+                        className="object-cover"
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="flex min-h-64 items-center justify-center bg-secondary/60 text-primary/50 sm:min-h-80" aria-hidden="true">
+              <Truck className="h-24 w-24" />
+            </div>
+          )}
           <div className="grid gap-8 p-5 sm:p-8 md:grid-cols-[minmax(0,1fr)_280px]">
             <div>
               <div className="mb-3 flex flex-wrap items-center gap-2">

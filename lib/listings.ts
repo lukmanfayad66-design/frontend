@@ -1,4 +1,4 @@
-import type { Listing, PriceUnit, PublicListing } from '@/types';
+import type { Listing, ListingPhoto, PriceUnit, PublicListing } from '@/types';
 
 export type ListingPayload = {
   title: string;
@@ -24,15 +24,21 @@ const listingsPath = '/api/v1/listings';
 
 export type ListingReportReason = 'incorrect_information' | 'unsafe' | 'inappropriate' | 'other';
 
+export type OwnerListingPhotos = {
+  photos: ListingPhoto[];
+  max_photos: number;
+};
+
 async function requestJson<T>(path: string, accessToken?: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
+    const isFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
     response = await fetch(path, {
       ...init,
       credentials: 'include',
       cache: 'no-store',
       headers: {
-        ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...init.headers,
       },
@@ -97,6 +103,32 @@ export function getOwnerListing(accessToken: string, id: string, signal?: AbortS
   );
 }
 
+export function getOwnerListingPhotos(accessToken: string, id: string, signal?: AbortSignal) {
+  return requestJson<OwnerListingPhotos>(
+    `${listingsPath}/mine/${encodeURIComponent(id)}/photos`,
+    accessToken,
+    { signal },
+  );
+}
+
+export function uploadOwnerListingPhoto(accessToken: string, id: string, file: File) {
+  const formData = new FormData();
+  formData.append('file', file);
+  return requestJson<OwnerListingPhotos>(
+    `${listingsPath}/${encodeURIComponent(id)}/photos`,
+    accessToken,
+    { method: 'POST', body: formData },
+  );
+}
+
+export function deleteOwnerListingPhoto(accessToken: string, id: string, photoId: string) {
+  return requestJson<OwnerListingPhotos>(
+    `${listingsPath}/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`,
+    accessToken,
+    { method: 'DELETE' },
+  );
+}
+
 export function createListing(accessToken: string, payload: ListingPayload) {
   return requestJson<Listing>(listingsPath, accessToken, {
     method: 'POST',
@@ -118,6 +150,16 @@ export function setListingActive(accessToken: string, listing: Listing, active: 
     accessToken,
     { method: 'POST' },
   );
+}
+
+export function getListingPhotoUrl(secureUrl: string, width: number, height: number) {
+  const uploadSegment = '/image/upload/';
+  const segmentIndex = secureUrl.indexOf(uploadSegment);
+  if (segmentIndex < 0) return secureUrl;
+
+  const insertionIndex = segmentIndex + uploadSegment.length;
+  const transformation = `c_limit,w_${width},h_${height},f_auto,q_auto/`;
+  return `${secureUrl.slice(0, insertionIndex)}${transformation}${secureUrl.slice(insertionIndex)}`;
 }
 
 export function isListingLive(listing: Listing) {

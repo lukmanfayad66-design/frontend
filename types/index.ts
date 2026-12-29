@@ -13,6 +13,11 @@ export type EquipmentCategory =
   | 'Logistics Trucks'
   | 'Other';
 
+export type ListingPhoto = {
+  id: string;
+  secure_url: string;
+};
+
 export type Listing = {
   id: string;
   title: string;
@@ -29,6 +34,7 @@ export type Listing = {
   review_status?: string | null;
   created_at: string;
   updated_at?: string;
+  photos: ListingPhoto[];
 };
 
 export type PublicListing = Listing & {

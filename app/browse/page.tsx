@@ -2,12 +2,13 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { LoaderCircle, MapPin, Search, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
-import { getPublicListings, formatListingPrice } from '@/lib/listings';
+import { getListingPhotoUrl, getPublicListings, formatListingPrice } from '@/lib/listings';
 import type { PublicListing } from '@/types';
 import { ghanaCities } from '@/lib/ghana-cities';
 
@@ -151,10 +152,22 @@ export default function BrowsePage() {
 }
 
 function BrowseCard({ listing }: { listing: PublicListing }) {
+  const firstPhoto = listing.photos?.[0];
+
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-shadow hover:shadow-lg">
-      <div className="flex aspect-[4/3] items-center justify-center bg-secondary/60 text-primary/50" aria-hidden="true">
-        <Truck className="h-16 w-16" />
+      <div className="relative flex aspect-[4/3] items-center justify-center bg-secondary/60 text-primary/50">
+        {firstPhoto ? (
+          <Image
+            src={getListingPhotoUrl(firstPhoto.secure_url, 480, 360)}
+            alt={`${listing.title} equipment`}
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            className="object-cover"
+          />
+        ) : (
+          <Truck className="h-16 w-16" aria-hidden="true" />
+        )}
       </div>
       <div className="flex flex-1 flex-col p-4">
         <div className="mb-2 flex items-start justify-between gap-2">

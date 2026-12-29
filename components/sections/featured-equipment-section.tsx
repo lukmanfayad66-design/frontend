@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { ArrowRight, LoaderCircle, MapPin, Truck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
 import { fadeInUp, staggerContainer, transition } from '@/lib/animations';
-import { formatListingPrice, getPublicListings } from '@/lib/listings';
+import { formatListingPrice, getListingPhotoUrl, getPublicListings } from '@/lib/listings';
 import type { PublicListing } from '@/types';
 
 export function FeaturedEquipmentSection() {
@@ -78,8 +79,18 @@ export function FeaturedEquipmentSection() {
                 transition={transition}
                 className="flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-all hover:shadow-xl"
               >
-                <div className="flex aspect-[4/3] items-center justify-center bg-secondary/60 text-primary/50" aria-hidden="true">
-                  <Truck className="h-14 w-14" />
+                <div className="relative flex aspect-[4/3] items-center justify-center bg-secondary/60 text-primary/50">
+                  {listing.photos?.[0] ? (
+                    <Image
+                      src={getListingPhotoUrl(listing.photos[0].secure_url, 480, 360)}
+                      alt={`${listing.title} equipment`}
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <Truck className="h-14 w-14" aria-hidden="true" />
+                  )}
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <Badge variant="secondary" className="mb-2 w-fit text-accent">{listing.category}</Badge>
