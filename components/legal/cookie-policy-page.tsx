@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Cookie, ShieldCheck } from 'lucide-react';
 
-const lastUpdated = 'November 8, 2026';
+const lastUpdated = 'December 30, 2026';
 
 const cookieSections: { id: string; title: string; content: ReactNode }[] = [
   {
@@ -13,7 +13,7 @@ const cookieSections: { id: string; title: string; content: ReactNode }[] = [
     content: (
       <>
         <p>Cookies are small data files that a website or a service it uses may store in a browser. Similar technologies can store or access information through browser or device storage.</p>
-        <p>This Cookie Policy explains cookie behavior in the connected authentication code and behavior observed during local checks. It is not a guarantee about every production browser, hosting configuration or third-party service. StrongHaul should verify the deployed site and update this policy if its behavior changes.</p>
+        <p>This policy lists cookies and browser storage found in the StrongHaul frontend and backend code, plus cookies observed in responses from remote image providers. Third-party behavior can vary by browser, provider configuration and deployment.</p>
       </>
     ),
   },
@@ -22,22 +22,53 @@ const cookieSections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Cookies Currently Used',
     content: (
       <>
-        <p>When a user signs in, StrongHaul’s authentication backend sets two cookies on the API host: <code>refresh_token</code> and <code>csrf_token</code>. The refresh cookie is HttpOnly so frontend JavaScript cannot read the long-lived refresh credential; the browser sends it with eligible authentication requests. The CSRF cookie is intentionally readable by the frontend so it can copy the value into the <code>X-CSRF-Token</code> request header required for refresh and logout.</p>
-        <p>Both cookies use <code>SameSite=Strict</code>, the <code>/auth</code> path and the same configured <code>Max-Age</code>, which defaults to 14 days for both the refresh and CSRF cookies. The backend does not set a <code>Domain</code> attribute, so each cookie is host-only to the API host that sets it. The refresh cookie has <code>HttpOnly</code>; the CSRF cookie does not. No separate absolute expiry or CSRF-specific lifetime is configured in the inspected code.</p>
-        <p>The inspected local backend configuration has <code>SECURE_COOKIES=false</code>. Production configuration validation requires <code>SECURE_COOKIES=true</code>, but StrongHaul’s deployed production setting was not available for verification. The access JWT is short-lived (10 minutes by default), returned by the backend and held in frontend memory; it is not stored in a cookie or local storage.</p>
-        <p>On session refresh, the backend validates the CSRF header and refresh cookie, revokes the existing refresh session, creates a replacement, and rotates both cookies. The frontend calls the CSRF endpoint to obtain the readable CSRF value; it never reads the HttpOnly refresh token.</p>
-        <p>A Pexels-hosted image response was also observed setting the third-party Cloudflare <code>__cf_bm</code> cookie. The response marked it HttpOnly, Secure and Partitioned. Cloudflare describes it as necessary for its bot-protection products. It is not StrongHaul analytics and is controlled by the third-party service. No expiry or retention period is stated because StrongHaul has not independently confirmed one for the observed provider configuration.</p>
-        <p>Cookie behavior depends on the browser and deployment. The checks covered local development and a remote image response; production hostnames, secure settings and provider configuration still need verification.</p>
+        <p>The authentication API sets these first-party cookies after web sign-in, email verification or Google sign-in. The frontend proxies API requests through the same site origin. Both cookies are host-only (no <code>Domain</code> attribute), Secure, <code>SameSite=Strict</code>, and scoped to <code>/api/v1/auth</code>.</p>
+        <dl className="space-y-4">
+          <div>
+            <dt className="font-semibold text-foreground"><code>refresh_token</code> — essential session authentication</dt>
+            <dd className="mt-1">HttpOnly; JavaScript cannot read it. The browser sends it to authentication endpoints for session refresh and logout. Its Max-Age follows <code>REFRESH_TOKEN_EXPIRE_DAYS</code> (30 days by default); refresh rotates it and logout clears it.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground"><code>csrf_token</code> — essential CSRF protection</dt>
+            <dd className="mt-1">Readable by frontend JavaScript so it can be sent in the <code>X-CSRF-Token</code> header. It has the same configured Max-Age as the refresh cookie (30 days by default), is rotated on refresh, and is cleared on logout.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground"><code>__cf_bm</code> — third-party Cloudflare bot management on Pexels images</dt>
+            <dd className="mt-1">Observed on the <code>pexels.com</code> domain with HttpOnly, Secure, SameSite=None and Partitioned attributes. Cloudflare says it expires after 30 minutes of inactivity and is necessary for its bot-management service. Essential for that provider security function; set and controlled by Cloudflare, not StrongHaul.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground"><code>_cfuvid</code> — third-party Cloudflare rate limiting on Pexels images</dt>
+            <dd className="mt-1">Observed on the <code>pexels.com</code> domain with HttpOnly, Secure and SameSite=None attributes. The response had no Expires or Max-Age, so it is a browser-session cookie. Cloudflare says it distinguishes visitors for configured rate-limiting rules. Essential for that provider security function; set and controlled by Cloudflare, not StrongHaul.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground">Google-managed account cookies — no StrongHaul cookie name observed</dt>
+            <dd className="mt-1">Purpose: authenticate a Google account when the user chooses Google sign-in. The current local frontend has no Google client ID configured, so no Google cookie was observed. When enabled, the button opts into FedCM, which Google documents as avoiding third-party cookies; any cookie used in a provider/browser fallback stays under Google’s control on Google’s domain. Its name and lifetime are not set or knowable from StrongHaul code. Essential only to the user-requested Google sign-in flow; not a StrongHaul analytics or advertising cookie. See <a href="https://developers.google.com/identity/gsi/web/guides/fedcm-migration" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Google’s FedCM guidance</a>.</dd>
+          </div>
+        </dl>
+        <p>Cloudflare documents both cookies as strictly necessary for the corresponding Cloudflare security services. The lifetime and classification are provider-specific and do not mean StrongHaul uses them for analytics or advertising.</p>
       </>
     ),
   },
   {
-    id: 'first-party-cookies',
-    title: 'First-Party Cookies',
+    id: 'browser-storage',
+    title: 'Browser Storage',
     content: (
       <>
-        <p>The StrongHaul authentication API sets the <code>refresh_token</code> and <code>csrf_token</code> cookies described above after sign-in. They are host-only to the API host and scoped to <code>/auth</code>; no Domain attribute is configured. In a same-site deployment they support account sessions and CSRF protection. The local frontend page itself does not set these cookies; the backend API response does.</p>
-        <p>The old frontend demo account value in local storage is removed when the auth provider initializes. Local storage is not a cookie. Production domains, HTTPS and cookie flags must still be verified against the deployed configuration.</p>
+        <dl className="space-y-4">
+          <div>
+            <dt className="font-semibold text-foreground"><code>localStorage["stronghaul-demo-auth"]</code> — legacy demo-session cleanup</dt>
+            <dd className="mt-1">The auth provider only removes this old key during initialization; current code does not read or write it. No new item is stored, so it has no StrongHaul-set lifetime and is not an active authentication mechanism.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground">Access JWT — in-memory authentication</dt>
+            <dd className="mt-1">Held in React state while the page is open, not in cookies, localStorage or sessionStorage. Its configured lifetime defaults to 15 minutes; it is lost when the page is reloaded or closed. Essential to authenticated API requests.</dd>
+          </div>
+          <div>
+            <dt className="font-semibold text-foreground">Google ID token — in-memory sign-in flow</dt>
+            <dd className="mt-1">Held in component state only when a new Google account must provide a phone number. It is used to retry that sign-in and is not written to persistent browser storage; it is discarded when the flow completes or the page is left.</dd>
+          </div>
+        </dl>
+        <p>No app use of <code>sessionStorage</code>, IndexedDB, the Cache API or a service-worker cache was found. The browser’s ordinary HTTP resource cache is browser-managed, not an application storage item.</p>
       </>
     ),
   },
@@ -46,7 +77,7 @@ const cookieSections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Analytics Cookies',
     content: (
       <>
-        <p>StrongHaul does not currently have an implemented analytics-cookie system. No analytics tags, analytics-cookie code or analytics packages were found in the frontend inspection. The observed <code>__cf_bm</code> cookie is associated with third-party bot management, and the authentication cookies support session security; neither is StrongHaul analytics.</p>
+        <p>StrongHaul does not currently have an implemented analytics-cookie system. No analytics tags, analytics-cookie code or analytics packages were found in the frontend inspection. The authentication cookies support session security, and the Pexels-hosted Cloudflare cookies support that provider’s bot-management and rate-limiting features; none are StrongHaul analytics.</p>
         <p>StrongHaul plans a custom analytics system inside the platform for administrator use, but it is not implemented. Administrator-only access does not by itself mean that analytics information is not personal data or remove applicable legal obligations. Before implementation, StrongHaul should assess the data collected, access, purposes, lawful basis, minimisation and whether any cookie or consent control is required.</p>
       </>
     ),
@@ -56,8 +87,8 @@ const cookieSections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Third-Party Services',
     content: (
       <>
-        <p>Some StrongHaul pages load images from Pexels and Unsplash. A third-party provider may apply its own cookies or similar technologies and process technical request information under its own configuration and policies. In the local check, a Pexels image response set the Cloudflare <code>__cf_bm</code> cookie; this observation does not establish that the same cookie will appear in every browser or on the production deployment.</p>
-        <p>StrongHaul does not control third-party cookie settings or policies. Review the relevant provider’s current information and your browser’s privacy settings. StrongHaul should recheck external resources and provider behavior before launch and when site integrations change.</p>
+        <p>StrongHaul loads illustrative images from Pexels and Unsplash and listing photos from Cloudinary. In a response check, Pexels set the Cloudflare cookies listed above; the checked Unsplash image and Cloudinary host response set no cookies. Cloudinary listing-image responses were not available in the local run, so their behavior should be rechecked in the deployed environment. These providers receive ordinary connection data when their content is requested.</p>
+        <p>StrongHaul cannot read or delete cookies set on a third-party provider’s domain. See <a href="https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Cloudflare’s cookie documentation</a> for its security-cookie details.</p>
       </>
     ),
   },
@@ -66,8 +97,8 @@ const cookieSections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Managing Cookies',
     content: (
       <>
-        <p>You can usually review, delete or block cookies through your browser’s privacy or site-settings controls. Blocking or deleting the HttpOnly refresh cookie prevents session refresh and may sign you out; blocking the readable CSRF cookie prevents the frontend from completing refresh or logout requests. Blocking third-party cookies may affect content or services delivered by external providers.</p>
-        <p>StrongHaul does not currently provide a consent-management interface or cookie-preference panel. No non-essential analytics or advertising cookies were identified in the frontend. Whether additional consent controls are legally required for the deployed services should be confirmed for applicable jurisdictions before launch.</p>
+        <p>The cookies identified in this inventory are essential session-security or third-party security cookies. No non-essential analytics, advertising or preference cookies were found, so StrongHaul does not show a cookie consent banner or store a consent choice. There is no cookie preference to change. You can still clear or block cookies through your browser settings; doing so may prevent sign-in, session refresh or third-party image delivery.</p>
+        <p>StrongHaul cannot read or delete cookies set on a third-party provider’s domain. The deployed site should be rechecked if providers, scripts, image hosts or cookie behavior change; any non-essential cookie must be blocked until consent is obtained.</p>
       </>
     ),
   },
@@ -139,11 +170,11 @@ export function CookiePolicyPage() {
           <h1 className="mt-4 text-4xl font-bold tracking-tight text-primary sm:text-5xl">Cookie Policy</h1>
           <p className="mt-4 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>
           <p className="mt-5 max-w-3xl border-l-2 border-warning bg-warning/10 px-4 py-3 text-sm leading-6 text-foreground">
-            This policy reflects a local frontend check. Cookie behavior on the production domain and any future integrations must be verified before launch.
+            This inventory reflects the inspected frontend/backend code and checked local/provider responses. Production configuration and future provider changes may alter behavior.
           </p>
           <p className="mt-4 flex max-w-3xl items-start gap-3 border border-border bg-background p-4 text-sm leading-6 text-muted-foreground">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
-            Authentication cookies are used for session refresh and CSRF protection. No analytics tags or advertising trackers were found in the current frontend, and no consent popup is shown for appearance alone.
+            The identified cookies support authentication or third-party security. No non-essential cookies were found, so no consent banner is shown.
           </p>
         </div>
       </header>

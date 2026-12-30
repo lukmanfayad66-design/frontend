@@ -166,6 +166,20 @@ export async function signInRequest(email: string, password: string): Promise<Au
   return toSession(response);
 }
 
+export async function googleSignInRequest(
+  idToken: string,
+  phone?: string,
+): Promise<AuthSession> {
+  const response = await requestJson<AuthResponse>('/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({
+      id_token: idToken,
+      ...(phone ? { phone } : {}),
+    }),
+  });
+  return toSession(response);
+}
+
 export async function refreshAuthSession(): Promise<AuthSession | null> {
   const csrfToken = await getCsrfToken();
   if (!csrfToken) return null;

@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { AppSelect } from '@/components/ui/app-select';
 
 const renterChecks = [
   'Verify the equipment’s condition before use.',
@@ -286,6 +287,7 @@ function ResponsibilityPanel({
 
 function SafetyReportForm() {
   const [status, setStatus] = useState<'idle' | 'invalid' | 'validated'>('idle');
+  const [concernType, setConcernType] = useState('');
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -308,6 +310,7 @@ function SafetyReportForm() {
 
     setStatus('validated');
     form.reset();
+    setConcernType('');
   }
 
   return (
@@ -339,20 +342,21 @@ function SafetyReportForm() {
           <div className="grid gap-5 sm:grid-cols-[1fr_0.8fr]">
             <div className="space-y-2">
               <Label htmlFor="safety-type">Type of concern</Label>
-              <select
+              <AppSelect
                 id="safety-type"
                 name="type"
-                defaultValue=""
+                value={concernType}
+                onValueChange={setConcernType}
                 required
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <option value="" disabled>Select a concern type</option>
-                <option value="unsafe-equipment">Unsafe equipment</option>
-                <option value="misleading-information">Misleading equipment information</option>
-                <option value="fraudulent-listing">Suspected fraudulent listing</option>
-                <option value="unsafe-practices">Unsafe rental practices</option>
-                <option value="other">Other safety concern</option>
-              </select>
+                placeholder="Select a concern type"
+                options={[
+                  { value: 'unsafe-equipment', label: 'Unsafe equipment' },
+                  { value: 'misleading-information', label: 'Misleading equipment information' },
+                  { value: 'fraudulent-listing', label: 'Suspected fraudulent listing' },
+                  { value: 'unsafe-practices', label: 'Unsafe rental practices' },
+                  { value: 'other', label: 'Other safety concern' },
+                ]}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="safety-reference">Equipment listing reference or URL <span className="font-normal text-muted-foreground">(optional)</span></Label>

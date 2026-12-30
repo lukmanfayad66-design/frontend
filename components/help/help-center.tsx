@@ -23,6 +23,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { AppSelect } from '@/components/ui/app-select';
 import {
   Accordion,
   AccordionContent,
@@ -248,6 +249,7 @@ export function HelpCenter() {
 
 function ContactSupport() {
   const [status, setStatus] = useState<'idle' | 'invalid' | 'validated'>('idle');
+  const [category, setCategory] = useState('');
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -266,6 +268,7 @@ function ContactSupport() {
 
     setStatus('validated');
     form.reset();
+    setCategory('');
   }
 
   return (
@@ -302,20 +305,21 @@ function ContactSupport() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="support-category">Category</Label>
-              <select
+              <AppSelect
                 id="support-category"
                 name="category"
-                defaultValue=""
+                value={category}
+                onValueChange={setCategory}
                 required
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                <option value="" disabled>Select a category</option>
-                <option value="account">Account and security</option>
-                <option value="equipment">Equipment listing</option>
-                <option value="rental">Finding or renting equipment</option>
-                <option value="technical">Technical issue</option>
-                <option value="other">Other</option>
-              </select>
+                placeholder="Select a category"
+                options={[
+                  { value: 'account', label: 'Account and security' },
+                  { value: 'equipment', label: 'Equipment listing' },
+                  { value: 'rental', label: 'Finding or renting equipment' },
+                  { value: 'technical', label: 'Technical issue' },
+                  { value: 'other', label: 'Other' },
+                ]}
+              />
             </div>
           </div>
 

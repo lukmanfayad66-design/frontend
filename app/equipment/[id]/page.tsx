@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Flag, LoaderCircle, MapPin, ShieldCheck, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { AppSelect } from '@/components/ui/app-select';
 import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
 import {
   formatListingPrice,
@@ -155,17 +156,17 @@ export default function EquipmentDetailPage() {
                 ) : (
                   <form onSubmit={handleReportSubmit} className="space-y-3 rounded-xl border border-border p-4">
                     <label htmlFor="report-reason" className="block text-sm font-medium text-foreground">Why are you reporting this listing?</label>
-                    <select
+                    <AppSelect
                       id="report-reason"
                       value={reportReason}
-                      onChange={(event) => setReportReason(event.target.value as ListingReportReason)}
-                      className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-                    >
-                      <option value="incorrect_information">Incorrect information</option>
-                      <option value="unsafe">Safety concern</option>
-                      <option value="inappropriate">Inappropriate content</option>
-                      <option value="other">Other</option>
-                    </select>
+                      onValueChange={(value) => setReportReason(value as ListingReportReason)}
+                      options={[
+                        { value: 'incorrect_information', label: 'Incorrect information' },
+                        { value: 'unsafe', label: 'Safety concern' },
+                        { value: 'inappropriate', label: 'Inappropriate content' },
+                        { value: 'other', label: 'Other' },
+                      ]}
+                    />
                     <label htmlFor="report-details" className="block text-sm font-medium text-foreground">Details (optional)</label>
                     <textarea
                       id="report-details"

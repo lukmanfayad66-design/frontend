@@ -4,15 +4,9 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Search, MapPin, CheckCircle2, Wrench, Users, TrendingUp, LocateFixed } from 'lucide-react';
+import { AppSelect } from '@/components/ui/app-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { fadeInUp, staggerContainer, transition } from '@/lib/animations';
 import { findNearestGhanaCity, ghanaCities } from '@/lib/ghana-cities';
@@ -130,37 +124,32 @@ export function HeroSection() {
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-[1.2]">
-                <Select value={city} onValueChange={(value) => {
-                  setCity(value);
-                  setLocationStatus(value === 'all' ? 'Showing equipment across Ghana' : `Showing equipment near ${value}`);
-                }}>
-                  <SelectTrigger aria-label="Choose a city" className="h-12 border-border text-base">
-                    <MapPin className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
-                    <SelectValue placeholder="Choose your city" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All cities</SelectItem>
-                    {ghanaCities.map(({ name }) => (
-                      <SelectItem key={name} value={name}>{name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <AppSelect
+                  value={city}
+                  onValueChange={(value) => {
+                    setCity(value);
+                    setLocationStatus(value === 'all' ? 'Showing equipment across Ghana' : `Showing equipment near ${value}`);
+                  }}
+                  ariaLabel="Choose a city"
+                  placeholder="Choose your city"
+                  startAdornment={<MapPin className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />}
+                  options={[
+                    { value: 'all', label: 'All cities' },
+                    ...ghanaCities.map(({ name }) => ({ value: name, label: name })),
+                  ]}
+                />
               </div>
 
               <div className="min-w-0 flex-1">
-                <Select value={category} onValueChange={setCategory}>
-                  <SelectTrigger className="h-12 border-border text-base">
-                    <SelectValue placeholder="Equipment type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="All">All Equipment</SelectItem>
-                    {equipmentTypes.map((cat) => (
-                      <SelectItem key={cat} value={cat}>
-                        {cat}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <AppSelect
+                  value={category}
+                  onValueChange={setCategory}
+                  placeholder="Equipment type"
+                  options={[
+                    { value: 'All', label: 'All Equipment' },
+                    ...equipmentTypes.map((cat) => ({ value: cat, label: cat })),
+                  ]}
+                />
               </div>
 
               <Button

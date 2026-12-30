@@ -12,6 +12,7 @@ import {
   refreshAuthSession,
   verifyEmailRequest,
   signInRequest,
+  googleSignInRequest,
   signOutRequest,
   type AuthUser,
 } from '@/lib/auth-client';
@@ -23,6 +24,7 @@ type AuthContextValue = {
   accessToken: string | null;
   status: AuthStatus;
   signIn: (email: string, password: string) => Promise<AuthUser>;
+  signInWithGoogle: (idToken: string, phone?: string) => Promise<AuthUser>;
   verifyEmail: (email: string, code: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
 };
@@ -118,6 +120,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function signInWithGoogle(idToken: string, phone?: string) {
+    operationVersion.current += 1;
+    setStatus('loading');
+    try {
+      const session = await googleSignInRequest(idToken, phone);
+      setUser(session.user);
+      setAccessToken(session.accessToken);
+      setExpiresAt(Date.now() + session.expiresIn * 1000);
+      setStatus('authenticated');
+      return session.user;
+    } catch (error) {
+      setUser(null);
+      setAccessToken(null);
+      setExpiresAt(null);
+      setStatus('unauthenticated');
+      throw error;
+    }
+  }
+
   async function verifyEmail(email: string, code: string) {
     operationVersion.current += 1;
     setStatus('loading');
@@ -150,7 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, accessToken, status, signIn, verifyEmail, signOut }}>
+    <AuthContext.Provider value={{ user, accessToken, status, signIn, signInWithGoogle, verifyEmail, signOut }}>
       {children}
     </AuthContext.Provider>
   );

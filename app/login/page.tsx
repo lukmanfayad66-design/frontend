@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { AuthShell } from '@/components/auth/auth-shell';
+import { GoogleSignIn } from '@/components/auth/google-sign-in';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -112,11 +113,22 @@ export default function LoginPage() {
         <Button type="submit" disabled={isSubmitting} className="h-12 w-full bg-accent text-base font-semibold text-accent-foreground hover:bg-accent/90">
           {isSubmitting ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Signing in...</> : <>Sign in <ArrowRight className="ml-2 h-4 w-4" /></>}
         </Button>
-        <p className="text-center text-sm text-muted-foreground">
-          Don&apos;t have an account?{' '}
-          <Link href="/register" className="font-semibold text-accent hover:underline">Create one</Link>
-        </p>
       </form>
+      <GoogleSignIn
+        onStart={() => { redirectingAfterLogin.current = true; }}
+        onAuthenticated={(signedInUser) => {
+          const requestedPath = searchParams.get('redirect');
+          const isOwnerPath = requestedPath === '/dashboard' || requestedPath?.startsWith('/dashboard/');
+          const destination = signedInUser.role === 'owner'
+            ? isOwnerPath ? requestedPath! : '/dashboard'
+            : '/browse';
+          router.replace(destination);
+        }}
+      />
+      <p className="text-center text-sm text-muted-foreground">
+        Don&apos;t have an account?{' '}
+        <Link href="/register" className="font-semibold text-accent hover:underline">Create one</Link>
+      </p>
     </AuthShell>
   );
 }

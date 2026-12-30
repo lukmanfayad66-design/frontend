@@ -12,6 +12,7 @@ import {
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, LoaderCircle, Trash2 } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
+import { AppSelect } from '@/components/ui/app-select';
 import { Button } from '@/components/ui/button';
 import {
   createListing,
@@ -249,11 +250,10 @@ export default function ListEquipmentPage() {
 
           <label className="block text-sm font-medium text-primary">
             Equipment type
-            <select
+            <AppSelect
               required
               value={equipmentType}
-              onChange={(event) => {
-                const nextEquipmentType = event.target.value;
+              onValueChange={(nextEquipmentType) => {
                 if (
                   requiresContactForPrice(nextEquipmentType)
                   !== requiresContactForPrice(equipmentType)
@@ -264,10 +264,9 @@ export default function ListEquipmentPage() {
                 setEquipmentType(nextEquipmentType);
                 if (nextEquipmentType !== 'Other') setOtherEquipmentType('');
               }}
-              className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              {equipmentTypes.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
+              triggerClassName="mt-2"
+              options={equipmentTypes.map((item) => ({ value: item, label: item }))}
+            />
           </label>
 
           {equipmentType === 'Other' && (
@@ -306,10 +305,16 @@ export default function ListEquipmentPage() {
               </label>
               <label className="block text-sm font-medium text-primary">
                 Price unit
-                <select required value={priceUnit} onChange={(event) => setPriceUnit(event.target.value === 'hour' ? 'hour' : 'day')} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
-                  <option value="hour">Per hour</option>
-                  <option value="day">Per day</option>
-                </select>
+                <AppSelect
+                  required
+                  value={priceUnit}
+                  onValueChange={(value) => setPriceUnit(value === 'hour' ? 'hour' : 'day')}
+                  triggerClassName="mt-2"
+                  options={[
+                    { value: 'hour', label: 'Per hour' },
+                    { value: 'day', label: 'Per day' },
+                  ]}
+                />
               </label>
             </div>
           )}

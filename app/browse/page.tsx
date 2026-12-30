@@ -7,6 +7,7 @@ import { LoaderCircle, MapPin, Search, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { AppSelect } from '@/components/ui/app-select';
 import { ListingContactActions } from '@/components/equipment/listing-contact-actions';
 import {
   formatListingPrice,
@@ -110,19 +111,34 @@ export default function BrowsePage() {
             className="h-11 pl-10"
           />
         </div>
-        <select aria-label="Filter by city" value={selectedCity} onChange={(event) => setSelectedCity(event.target.value)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
-          <option value="">All locations</option>
-          {ghanaCities.map(({ name }) => <option key={name} value={name}>{name}</option>)}
-        </select>
-        <select aria-label="Filter by equipment type" value={selectedType} onChange={(event) => setSelectedType(event.target.value)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
-          <option value="">All equipment types</option>
-          {equipmentTypes.map((type) => <option key={type} value={type}>{type}</option>)}
-        </select>
-        <select aria-label="Sort listings" value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="h-11 rounded-md border border-input bg-background px-3 text-sm">
-          <option value="newest">Newest first</option>
-          <option value="price-low">Price: low to high</option>
-          <option value="price-high">Price: high to low</option>
-        </select>
+        <AppSelect
+          ariaLabel="Filter by city"
+          value={selectedCity}
+          onValueChange={setSelectedCity}
+          options={[
+            { value: '', label: 'All locations' },
+            ...ghanaCities.map(({ name }) => ({ value: name, label: name })),
+          ]}
+        />
+        <AppSelect
+          ariaLabel="Filter by equipment type"
+          value={selectedType}
+          onValueChange={setSelectedType}
+          options={[
+            { value: '', label: 'All equipment types' },
+            ...equipmentTypes.map((type) => ({ value: type, label: type })),
+          ]}
+        />
+        <AppSelect
+          ariaLabel="Sort listings"
+          value={sortBy}
+          onValueChange={(value) => setSortBy(value as typeof sortBy)}
+          options={[
+            { value: 'newest', label: 'Newest first' },
+            { value: 'price-low', label: 'Price: low to high' },
+            { value: 'price-high', label: 'Price: high to low' },
+          ]}
+        />
       </div>
 
       {error ? (
