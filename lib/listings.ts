@@ -6,9 +6,23 @@ export type ListingPayload = {
   other_equipment_type?: string;
   description: string;
   location: string;
-  price: string;
-  price_unit: PriceUnit;
+  price: string | null;
+  price_unit: PriceUnit | null;
 };
+
+export const CONTACT_FOR_PRICE_EQUIPMENT_TYPES = new Set([
+  'Tipper truck',
+  'Flatbed truck',
+  'Low bed trailer',
+  'Water tanker',
+  'Concrete mixer truck',
+]);
+
+export function requiresContactForPrice(equipmentType: string | null | undefined) {
+  return equipmentType !== null
+    && equipmentType !== undefined
+    && CONTACT_FOR_PRICE_EQUIPMENT_TYPES.has(equipmentType);
+}
 
 type ApiErrorBody = {
   detail?: unknown;
@@ -184,7 +198,17 @@ export function isListingLive(listing: Listing) {
   return !reviewStatus || reviewStatus === 'approved';
 }
 
-export function formatListingPrice(listing: Pick<Listing, 'price' | 'price_unit' | 'currency'>) {
+export function formatListingPrice(
+  listing: Pick<Listing, 'equipment_type' | 'category' | 'price' | 'price_unit' | 'currency'>,
+) {
+  if (
+    requiresContactForPrice(listing.equipment_type ?? listing.category)
+    || listing.price === null
+    || listing.price_unit === null
+  ) {
+    return 'Contact for price';
+  }
+
   const amount = Number(listing.price).toLocaleString('en-GH', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,

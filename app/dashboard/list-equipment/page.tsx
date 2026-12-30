@@ -20,6 +20,7 @@ import {
   getListingPhotoUrl,
   getOwnerListing,
   getOwnerListingPhotos,
+  requiresContactForPrice,
   resolveListingEquipmentType,
   updateListing,
   uploadOwnerListingPhoto,
@@ -72,8 +73,8 @@ export default function ListEquipmentPage() {
         setOtherEquipmentType(type === 'Other' && listing.category !== 'Other' ? listing.category : '');
         setDescription(listing.description);
         setLocation(listing.location);
-        setPrice(listing.price);
-        setPriceUnit(listing.price_unit);
+        setPrice(listing.price ?? '');
+        setPriceUnit(listing.price_unit ?? 'day');
         setPhotos(photoCollection.photos);
         setPhotoLimit(photoCollection.max_photos);
       } else if (!listingId) {
@@ -112,8 +113,8 @@ export default function ListEquipmentPage() {
       ...(equipmentType === 'Other' ? { other_equipment_type: otherEquipmentType.trim() } : {}),
       description,
       location,
-      price,
-      price_unit: priceUnit,
+      price: requiresContactForPrice(equipmentType) ? null : price,
+      price_unit: requiresContactForPrice(equipmentType) ? null : priceUnit,
     };
     try {
       if (listingId) {
@@ -252,8 +253,16 @@ export default function ListEquipmentPage() {
               required
               value={equipmentType}
               onChange={(event) => {
-                setEquipmentType(event.target.value);
-                if (event.target.value !== 'Other') setOtherEquipmentType('');
+                const nextEquipmentType = event.target.value;
+                if (
+                  requiresContactForPrice(nextEquipmentType)
+                  !== requiresContactForPrice(equipmentType)
+                ) {
+                  setPrice('');
+                  setPriceUnit('day');
+                }
+                setEquipmentType(nextEquipmentType);
+                if (nextEquipmentType !== 'Other') setOtherEquipmentType('');
               }}
               className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
             >
@@ -285,19 +294,25 @@ export default function ListEquipmentPage() {
             <input required minLength={2} maxLength={200} value={location} onChange={(event) => setLocation(event.target.value)} placeholder="City or area" className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
           </label>
 
-          <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
-            <label className="block text-sm font-medium text-primary">
-              Price (GH₵)
-              <input required type="number" min="0.01" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
-            </label>
-            <label className="block text-sm font-medium text-primary">
-              Price unit
-              <select value={priceUnit} onChange={(event) => setPriceUnit(event.target.value === 'hour' ? 'hour' : 'day')} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
-                <option value="hour">Per hour</option>
-                <option value="day">Per day</option>
-              </select>
-            </label>
-          </div>
+          {requiresContactForPrice(equipmentType) ? (
+            <p className="rounded-lg bg-secondary p-3 text-sm text-muted-foreground">
+              Contact for price. Cost depends on the destination.
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
+              <label className="block text-sm font-medium text-primary">
+                Price (GH₵)
+                <input required type="number" min="0.01" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+              </label>
+              <label className="block text-sm font-medium text-primary">
+                Price unit
+                <select required value={priceUnit} onChange={(event) => setPriceUnit(event.target.value === 'hour' ? 'hour' : 'day')} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+                  <option value="hour">Per hour</option>
+                  <option value="day">Per day</option>
+                </select>
+              </label>
+            </div>
+          )}
 
           <section className="space-y-4 border-t border-border pt-5" aria-labelledby="listing-photos-heading">
             <div>

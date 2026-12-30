@@ -12,8 +12,8 @@ export type Listing = {
   equipment_type: string | null;
   description: string;
   location: string;
-  price: string;
-  price_unit: PriceUnit;
+  price: string | null;
+  price_unit: PriceUnit | null;
   daily_price: string | null;
   currency: string;
   is_active?: boolean;

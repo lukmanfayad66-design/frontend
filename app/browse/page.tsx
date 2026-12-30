@@ -71,6 +71,10 @@ export default function BrowsePage() {
 
     return results.sort((a, b) => {
       if (sortBy === 'price-low' || sortBy === 'price-high') {
+        if (a.price === null || a.price_unit === null) {
+          return b.price === null || b.price_unit === null ? 0 : 1;
+        }
+        if (b.price === null || b.price_unit === null) return -1;
         const unitOrder = a.price_unit.localeCompare(b.price_unit);
         if (unitOrder !== 0) return unitOrder;
         const priceDiff = Number(a.price) - Number(b.price);
