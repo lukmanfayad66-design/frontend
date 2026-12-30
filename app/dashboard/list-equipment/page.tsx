@@ -43,7 +43,6 @@ export default function ListEquipmentPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
-  const [saveNotice, setSaveNotice] = useState('');
   const [photos, setPhotos] = useState<ListingPhoto[]>([]);
   const [photoLimit, setPhotoLimit] = useState<number | null>(null);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
@@ -96,13 +95,17 @@ export default function ListEquipmentPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isUploadingPhotos || deletingPhotoId !== null) {
+      setError('Wait for photo changes to finish before saving this listing.');
+      return;
+    }
+    if (photoError) return;
     if (!accessToken) {
       setError('Your session has expired. Sign in again to save this listing.');
       return;
     }
     setIsSaving(true);
     setError('');
-    setSaveNotice('');
     const payload: ListingPayload = {
       title,
       equipment_type: equipmentType,
@@ -115,11 +118,12 @@ export default function ListEquipmentPage() {
     try {
       if (listingId) {
         await updateListing(accessToken, listingId, payload);
-        setSaveNotice('Listing changes saved.');
+        router.push('/dashboard/equipment?saved=1');
       } else {
         const created = await createListing(accessToken, payload);
-        router.push(`/dashboard/list-equipment?id=${encodeURIComponent(created.id)}`);
-        return;
+        router.push(
+          `/dashboard/list-equipment?id=${encodeURIComponent(created.id)}&created=1`,
+        );
       }
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : 'Could not save this listing.');
@@ -134,6 +138,7 @@ export default function ListEquipmentPage() {
     input.value = '';
     setPhotoError('');
     setPhotoNotice('');
+    setError('');
 
     if (!listingId || !accessToken || photoLimit === null) {
       setPhotoError('Save the listing before adding photos.');
@@ -176,6 +181,7 @@ export default function ListEquipmentPage() {
     setDeletingPhotoId(photoId);
     setPhotoError('');
     setPhotoNotice('');
+    setError('');
     try {
       const collection = await deleteOwnerListingPhoto(accessToken, listingId, photoId);
       setPhotos(collection.photos);
@@ -199,6 +205,17 @@ export default function ListEquipmentPage() {
           {listingId ? 'Edit Equipment' : 'Add Equipment'}
         </h1>
       </div>
+
+      {listingId && searchParams.get('created') === '1' && (
+        <div className="flex flex-col gap-3 rounded-xl border border-success/30 bg-success/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p role="status" className="text-sm font-medium text-success">
+            Listing created. Now add photos.
+          </p>
+          <Button asChild variant="outline" className="h-10 border-success/30 text-success">
+            <Link href="/dashboard/equipment">Done</Link>
+          </Button>
+        </div>
+      )}
 
       {isLoading ? (
         <div role="status" className="flex min-h-48 items-center justify-center rounded-2xl border border-border bg-card text-muted-foreground">
@@ -224,8 +241,6 @@ export default function ListEquipmentPage() {
               )}
             </div>
           )}
-          {saveNotice && <p role="status" className="rounded-lg bg-success/10 p-3 text-sm text-success">{saveNotice}</p>}
-
           <label className="block text-sm font-medium text-primary">
             Title
             <input required minLength={2} maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
@@ -296,7 +311,18 @@ export default function ListEquipmentPage() {
                 <p className="text-sm text-muted-foreground">
                   {photos.length} of {photoLimit ?? '…'} photos
                 </p>
-                {photoError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{photoError}</p>}
+                {photoError && (
+                  <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+                    <p>{photoError}</p>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoError('')}
+                      className="shrink-0 font-semibold underline underline-offset-4"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
                 {photoNotice && <p role="status" className="text-sm text-success">{photoNotice}</p>}
                 {photos.length > 0 ? (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -315,7 +341,7 @@ export default function ListEquipmentPage() {
                           size="icon"
                           aria-label={`Delete photo ${index + 1}`}
                           title={`Delete photo ${index + 1}`}
-                          disabled={deletingPhotoId !== null || isUploadingPhotos}
+                          disabled={deletingPhotoId !== null || isUploadingPhotos || isSaving}
                           onClick={() => void handlePhotoDelete(photo.id)}
                           className="absolute right-2 top-2 h-8 w-8"
                         >
@@ -337,7 +363,7 @@ export default function ListEquipmentPage() {
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     multiple
-                    disabled={isUploadingPhotos || photoLimit === null || photos.length >= photoLimit}
+                    disabled={isUploadingPhotos || isSaving || photoLimit === null || photos.length >= photoLimit}
                     onChange={(event) => void handlePhotoSelection(event)}
                     className="mt-2 block w-full text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-secondary file:px-4 file:py-2 file:text-sm file:font-medium file:text-primary"
                   />
@@ -359,7 +385,11 @@ export default function ListEquipmentPage() {
             <Button asChild type="button" variant="outline" className="h-11">
               <Link href="/dashboard/equipment">Cancel</Link>
             </Button>
-            <Button type="submit" disabled={isSaving || equipmentTypes.length === 0} className="h-11 bg-accent text-accent-foreground hover:bg-accent/90">
+            <Button
+              type="submit"
+              disabled={isSaving || isUploadingPhotos || deletingPhotoId !== null || equipmentTypes.length === 0}
+              className="h-11 bg-accent text-accent-foreground hover:bg-accent/90"
+            >
               {isSaving && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}
               {isSaving ? 'Saving...' : listingId ? 'Save changes' : 'Create listing'}
             </Button>

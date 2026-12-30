@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Eye, LoaderCircle, PencilLine, Plus, Power, SearchX } from 'lucide-react';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +11,8 @@ import { formatListingPrice, getOwnerListings, isListingLive, setListingActive }
 import type { Listing } from '@/types';
 
 export default function DashboardEquipmentPage() {
+  const searchParams = useSearchParams();
+  const wasSaved = searchParams.get('saved') === '1';
   const { accessToken } = useAuth();
   const [listings, setListings] = useState<Listing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,7 +37,7 @@ export default function DashboardEquipmentPage() {
     const controller = new AbortController();
     void loadListings(controller.signal);
     return () => controller.abort();
-  }, [loadListings]);
+  }, [loadListings, wasSaved]);
 
   async function handleToggle(listing: Listing) {
     if (!accessToken) return;
@@ -63,6 +66,12 @@ export default function DashboardEquipmentPage() {
           </Link>
         </Button>
       </div>
+
+      {wasSaved && (
+        <p role="status" className="rounded-lg bg-success/10 p-3 text-sm text-success">
+          Listing changes saved.
+        </p>
+      )}
 
       {error && (
         <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">

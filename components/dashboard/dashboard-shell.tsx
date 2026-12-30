@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   Bell,
   BookOpen,
@@ -73,6 +73,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 function DashboardFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
@@ -190,7 +191,7 @@ function DashboardFrame({ children }: { children: ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex">
-              <span>Owner workspace</span><span aria-hidden="true">/</span><span className="font-medium text-primary">{getCurrentLabel(pathname)}</span>
+              <span>Owner workspace</span><span aria-hidden="true">/</span><span className="font-medium text-primary">{getCurrentLabel(pathname, Boolean(searchParams.get('id')))}</span>
             </div>
             <span className="text-sm font-semibold text-primary sm:hidden">StrongHaul Owner</span>
           </div>
@@ -213,10 +214,14 @@ function DashboardFrame({ children }: { children: ReactNode }) {
   );
 }
 
-function getCurrentLabel(pathname: string) {
+function getCurrentLabel(pathname: string, isEditingListing: boolean) {
   for (const section of sections) {
     const item = section.items.find((entry) => entry.href === pathname);
-    if (item) return item.label;
+    if (item) {
+      return pathname === '/dashboard/list-equipment' && isEditingListing
+        ? 'Edit Equipment'
+        : item.label;
+    }
   }
   return pathname === '/dashboard' ? 'Dashboard Overview' : 'Owner workspace';
 }
