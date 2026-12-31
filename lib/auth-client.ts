@@ -1,4 +1,4 @@
-export type AccountType = 'owner' | 'renter';
+export type AccountType = 'owner' | 'renter' | 'admin';
 
 export const LEGAL_DOCUMENT_VERSION = 'draft-2026-12-31';
 
@@ -53,6 +53,15 @@ type AuthResponse = {
   expires_in: number;
   user: AuthUser;
 };
+
+export type AdminLoginChallenge = {
+  admin_verification_required: true;
+  email: string;
+  expires_in_seconds: number;
+  resend_after_seconds: number;
+};
+
+export type LoginResult = AuthSession | AdminLoginChallenge;
 
 type RegisterResponse = {
   message: string;
@@ -163,12 +172,27 @@ export async function resendVerificationCode(email: string) {
   });
 }
 
-export async function signInRequest(email: string, password: string): Promise<AuthSession> {
-  const response = await requestJson<AuthResponse>('/auth/login', {
+export async function signInRequest(email: string, password: string): Promise<LoginResult> {
+  const response = await requestJson<AuthResponse | AdminLoginChallenge>('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
+  if ('admin_verification_required' in response) return response;
   return toSession(response);
+}
+
+export async function verifyAdminLoginRequest(email: string, code: string): Promise<AuthSession> {
+  const response = await requestJson<AuthResponse>('/auth/admin/verify-login', {
+    method: 'POST',
+    body: JSON.stringify({ email, code }),
+  });
+  return toSession(response);
+}
+
+export function getAdminSession(accessToken: string) {
+  return requestJson<{ role: 'admin' }>('/admin/session', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
 }
 
 export async function googleSignInRequest(

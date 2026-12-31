@@ -15,7 +15,9 @@ import {
   googleSignInRequest,
   signOutRequest,
   deleteAccountRequest,
+  verifyAdminLoginRequest,
   type AuthUser,
+  type AdminLoginChallenge,
 } from '@/lib/auth-client';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
@@ -24,7 +26,8 @@ type AuthContextValue = {
   user: AuthUser | null;
   accessToken: string | null;
   status: AuthStatus;
-  signIn: (email: string, password: string) => Promise<AuthUser>;
+  signIn: (email: string, password: string) => Promise<AuthUser | AdminLoginChallenge>;
+  verifyAdminLogin: (email: string, code: string) => Promise<AuthUser>;
   signInWithGoogle: (idToken: string, termsAccepted: boolean, phone?: string) => Promise<AuthUser>;
   verifyEmail: (email: string, code: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
@@ -108,6 +111,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('loading');
     try {
       const session = await signInRequest(email, password);
+      if ('admin_verification_required' in session) {
+        setUser(null);
+        setAccessToken(null);
+        setExpiresAt(null);
+        setStatus('unauthenticated');
+        return session;
+      }
+      setUser(session.user);
+      setAccessToken(session.accessToken);
+      setExpiresAt(Date.now() + session.expiresIn * 1000);
+      setStatus('authenticated');
+      return session.user;
+    } catch (error) {
+      setUser(null);
+      setAccessToken(null);
+      setExpiresAt(null);
+      setStatus('unauthenticated');
+      throw error;
+    }
+  }
+
+  async function verifyAdminLogin(email: string, code: string) {
+    operationVersion.current += 1;
+    setStatus('loading');
+    try {
+      const session = await verifyAdminLoginRequest(email, code);
       setUser(session.user);
       setAccessToken(session.accessToken);
       setExpiresAt(Date.now() + session.expiresIn * 1000);
@@ -183,7 +212,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, accessToken, status, signIn, signInWithGoogle, verifyEmail, signOut, deleteAccount }}>
+    <AuthContext.Provider value={{ user, accessToken, status, signIn, verifyAdminLogin, signInWithGoogle, verifyEmail, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

@@ -10,14 +10,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/components/auth/auth-provider';
-import { AuthApiError } from '@/lib/auth-client';
+import { AuthApiError, type AdminLoginChallenge } from '@/lib/auth-client';
 
 export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, status, signIn } = useAuth();
+  const { user, status, signIn, verifyAdminLogin } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [adminChallenge, setAdminChallenge] = useState<AdminLoginChallenge | null>(null);
+  const [adminCode, setAdminCode] = useState('');
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -26,7 +28,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (status !== 'authenticated' || !user || redirectingAfterLogin.current) return;
-    router.replace(user.role === 'owner' ? '/dashboard' : '/browse');
+    router.replace(user.role === 'admin' ? '/admin' : user.role === 'owner' ? '/dashboard' : '/browse');
   }, [router, status, user]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -41,10 +43,20 @@ export default function LoginPage() {
     setIsSubmitting(true);
     redirectingAfterLogin.current = true;
     try {
-      const signedInUser = await signIn(email.trim(), password);
+      const result = await signIn(email.trim(), password);
+      if ('admin_verification_required' in result) {
+        setAdminChallenge(result);
+        setAdminCode('');
+        redirectingAfterLogin.current = false;
+        setIsSubmitting(false);
+        return;
+      }
+      const signedInUser = result;
       const requestedPath = searchParams.get('redirect');
       const isOwnerPath = requestedPath === '/dashboard' || requestedPath?.startsWith('/dashboard/');
-      const destination = signedInUser.role === 'owner'
+      const destination = signedInUser.role === 'admin'
+        ? '/admin'
+        : signedInUser.role === 'owner'
         ? isOwnerPath ? requestedPath! : '/dashboard'
         : '/browse';
       router.replace(destination);
@@ -60,12 +72,76 @@ export default function LoginPage() {
     }
   }
 
+  async function handleAdminCodeSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!adminChallenge || adminCode.length !== 6) return;
+    setError('');
+    setIsSubmitting(true);
+    redirectingAfterLogin.current = true;
+    try {
+      const signedInUser = await verifyAdminLogin(adminChallenge.email, adminCode);
+      if (signedInUser.role !== 'admin') {
+        throw new Error('This account is not authorized to access the admin area.');
+      }
+      router.replace('/admin');
+    } catch (verificationError) {
+      setError(
+        verificationError instanceof Error
+          ? verificationError.message
+          : 'Could not verify the admin sign-in code.',
+      );
+      setIsSubmitting(false);
+      redirectingAfterLogin.current = false;
+    }
+  }
+
   return (
     <AuthShell
       eyebrow="Welcome back"
       title="Sign in to Stronghaul"
       description="Sign in to continue to your StrongHaul account."
     >
+      {adminChallenge ? (
+        <form onSubmit={handleAdminCodeSubmit} className="space-y-5">
+          <p className="text-sm leading-6 text-muted-foreground">
+            Enter the 6-digit sign-in code sent to <strong className="text-foreground">{adminChallenge.email}</strong>.
+            It expires in 10 minutes and can only be used once.
+          </p>
+          <div className="space-y-2">
+            <Label htmlFor="admin-login-code">Email code</Label>
+            <Input
+              id="admin-login-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              value={adminCode}
+              onChange={(event) => setAdminCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+              placeholder="000000"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              required
+            />
+          </div>
+          {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+          <Button type="submit" disabled={isSubmitting || adminCode.length !== 6} className="h-12 w-full bg-accent text-base font-semibold text-accent-foreground hover:bg-accent/90">
+            {isSubmitting ? 'Verifying code...' : 'Verify code'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={() => {
+              setAdminChallenge(null);
+              setAdminCode('');
+              setError('');
+            }}
+            className="w-full"
+          >
+            Back to sign in
+          </Button>
+        </form>
+      ) : (
+      <>
       <form onSubmit={handleSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="login-email">Email address</Label>
@@ -142,6 +218,8 @@ export default function LoginPage() {
           router.replace(destination);
         }}
       />
+      </>
+      )}
       <p className="text-center text-sm text-muted-foreground">
         Don&apos;t have an account?{' '}
         <Link href="/register" className="font-semibold text-accent hover:underline">Create one</Link>
