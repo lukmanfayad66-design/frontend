@@ -15,7 +15,7 @@ type GoogleCredentialResponse = {
 type GoogleButtonOptions = {
   theme: 'outline';
   size: 'large';
-  text: 'continue_with';
+  text: 'continue_with' | 'signin_with';
   shape: 'rectangular';
   logo_alignment: 'left';
   width: number;
@@ -43,12 +43,21 @@ declare global {
 
 type GoogleSignInProps = {
   onStart?: () => void;
-  onAuthenticated: (user: AuthUser) => void;
+  onAuthenticated?: (user: AuthUser) => void;
+  onCredential?: (idToken: string) => Promise<void>;
+  termsAccepted?: boolean;
+  buttonText?: GoogleButtonOptions['text'];
 };
 
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ?? '';
 
-export function GoogleSignIn({ onStart, onAuthenticated }: GoogleSignInProps) {
+export function GoogleSignIn({
+  onStart,
+  onAuthenticated,
+  onCredential,
+  termsAccepted = false,
+  buttonText = 'continue_with',
+}: GoogleSignInProps) {
   const { signInWithGoogle } = useAuth();
   const buttonContainer = useRef<HTMLDivElement>(null);
   const credentialHandler = useRef<((idToken: string, phone?: string) => Promise<void>) | null>(null);
@@ -69,10 +78,20 @@ export function GoogleSignIn({ onStart, onAuthenticated }: GoogleSignInProps) {
     onStart?.();
 
     try {
-      const user = await signInWithGoogle(idToken, phoneNumber);
+      if (onCredential) {
+        await onCredential(idToken);
+        setPendingCredential('');
+        setRequiresPhone(false);
+        return;
+      }
+      if (!termsAccepted) {
+        setError('Please agree to the Terms and Privacy Policy before continuing with Google.');
+        return;
+      }
+      const user = await signInWithGoogle(idToken, termsAccepted, phoneNumber);
       setPendingCredential('');
       setRequiresPhone(false);
-      onAuthenticated(user);
+      onAuthenticated?.(user);
     } catch (signInError) {
       if (
         signInError instanceof AuthApiError &&
@@ -108,7 +127,7 @@ export function GoogleSignIn({ onStart, onAuthenticated }: GoogleSignInProps) {
   useEffect(() => {
     const container = buttonContainer.current;
     const identity = window.google?.accounts.id;
-    if (!clientId || !scriptReady || !container || !identity || buttonWidth < 120) return;
+    if (!clientId || (!onCredential && !termsAccepted) || !scriptReady || !container || !identity || buttonWidth < 120) return;
 
     identity.initialize({
       client_id: clientId,
@@ -125,14 +144,14 @@ export function GoogleSignIn({ onStart, onAuthenticated }: GoogleSignInProps) {
     identity.renderButton(container, {
       theme: 'outline',
       size: 'large',
-      text: 'continue_with',
+      text: buttonText,
       shape: 'rectangular',
       logo_alignment: 'left',
       width: buttonWidth,
     });
 
     return () => container.replaceChildren();
-  }, [buttonWidth, scriptReady]);
+  }, [buttonText, buttonWidth, onCredential, scriptReady, termsAccepted]);
 
   async function handlePhoneSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -142,7 +161,7 @@ export function GoogleSignIn({ onStart, onAuthenticated }: GoogleSignInProps) {
 
   return (
     <div className="space-y-4">
-      {clientId ? (
+      {clientId && (termsAccepted || onCredential) ? (
         <>
           <div className="relative flex items-center py-1">
             <span className="flex-1 border-t border-border" />
@@ -159,7 +178,9 @@ export function GoogleSignIn({ onStart, onAuthenticated }: GoogleSignInProps) {
         </>
       ) : (
         <p role="status" className="text-center text-sm text-muted-foreground">
-          Google sign-in is not configured. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in the frontend environment.
+          {clientId
+            ? 'Agree to the Terms and Privacy Policy before continuing with Google.'
+            : 'Google sign-in is not configured. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in the frontend environment.'}
         </p>
       )}
 

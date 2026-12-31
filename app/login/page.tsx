@@ -18,6 +18,7 @@ export default function LoginPage() {
   const { user, status, signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -114,7 +115,23 @@ export default function LoginPage() {
           {isSubmitting ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Signing in...</> : <>Sign in <ArrowRight className="ml-2 h-4 w-4" /></>}
         </Button>
       </form>
+      <label htmlFor="login-google-legal-acceptance" className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-foreground">
+        <input
+          id="login-google-legal-acceptance"
+          type="checkbox"
+          checked={termsAccepted}
+          onChange={(event) => setTermsAccepted(event.target.checked)}
+          className="mt-1 h-4 w-4 shrink-0 accent-primary"
+        />
+        <span>
+          I agree to the{' '}
+          <Link href="/terms" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Terms</Link>
+          {' '}and{' '}
+          <Link href="/privacy" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Privacy Policy</Link>.
+        </span>
+      </label>
       <GoogleSignIn
+        termsAccepted={termsAccepted}
         onStart={() => { redirectingAfterLogin.current = true; }}
         onAuthenticated={(signedInUser) => {
           const requestedPath = searchParams.get('redirect');

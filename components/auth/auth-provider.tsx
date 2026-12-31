@@ -14,6 +14,7 @@ import {
   signInRequest,
   googleSignInRequest,
   signOutRequest,
+  deleteAccountRequest,
   type AuthUser,
 } from '@/lib/auth-client';
 
@@ -24,9 +25,10 @@ type AuthContextValue = {
   accessToken: string | null;
   status: AuthStatus;
   signIn: (email: string, password: string) => Promise<AuthUser>;
-  signInWithGoogle: (idToken: string, phone?: string) => Promise<AuthUser>;
+  signInWithGoogle: (idToken: string, termsAccepted: boolean, phone?: string) => Promise<AuthUser>;
   verifyEmail: (email: string, code: string) => Promise<AuthUser>;
   signOut: () => Promise<void>;
+  deleteAccount: (confirmationToken: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -120,11 +122,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function signInWithGoogle(idToken: string, phone?: string) {
+  async function signInWithGoogle(idToken: string, termsAccepted: boolean, phone?: string) {
     operationVersion.current += 1;
     setStatus('loading');
     try {
-      const session = await googleSignInRequest(idToken, phone);
+      const session = await googleSignInRequest(idToken, termsAccepted, phone);
       setUser(session.user);
       setAccessToken(session.accessToken);
       setExpiresAt(Date.now() + session.expiresIn * 1000);
@@ -170,8 +172,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function deleteAccount(confirmationToken: string) {
+    if (!accessToken) throw new Error('Your session has expired. Sign in again before deleting your account.');
+    await deleteAccountRequest(accessToken, confirmationToken);
+    operationVersion.current += 1;
+    setUser(null);
+    setAccessToken(null);
+    setExpiresAt(null);
+    setStatus('unauthenticated');
+  }
+
   return (
-    <AuthContext.Provider value={{ user, accessToken, status, signIn, signInWithGoogle, verifyEmail, signOut }}>
+    <AuthContext.Provider value={{ user, accessToken, status, signIn, signInWithGoogle, verifyEmail, signOut, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronDown, Eye, ShieldAlert } from 'lucide-react';
 
-const lastUpdated = 'November 8, 2026';
+const lastUpdated = 'December 31, 2026';
 
 const privacySections: { id: string; title: string; content: ReactNode }[] = [
   {
@@ -23,10 +23,10 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Information We Collect',
     content: (
       <>
-        <p>Owner registration and authentication forms send account information to StrongHaul’s configured authentication API, including name, email address, phone number when required, and password for password-based registration. Google sign-in sends a Google ID token to the backend for server-side verification; the backend receives the verified account name and email, and asks new Google users for a phone number when one is required. The backend stores profile fields and a password hash for password-based accounts. Owners can also save an optional WhatsApp number and contact-display consent through Owner Profile. Equipment listings and listing reports are sent to the backend.</p>
+        <p>Owner registration and authentication forms send account information to StrongHaul’s configured authentication API, including name, email address, phone number and password for password-based registration. Google sign-in sends a Google ID token to the backend for server-side verification; the backend receives the verified account name and email, and asks new Google users for a phone number. The backend stores profile fields, legal-document acceptance versions and timestamp, and a password hash for password-based accounts. Owners can save an optional WhatsApp number and contact-display consent. Equipment listings, listing reports and listing photos are sent to the backend; photo files are uploaded to Cloudinary.</p>
         <p>Passwords are hashed with Argon2 by the backend and are not intentionally saved in frontend local storage. Authentication uses a short-lived access token held in memory and refresh-session cookies. The backend stores a hash of each refresh token with its account, creation, expiry and revocation information.</p>
         <p>The homepage may ask your browser for location permission. If allowed, the frontend reads device coordinates to estimate a nearby Ghanaian city in the browser; the StrongHaul application does not send or persist those coordinates. Your browser or device location provider may process a location request to provide the coordinates under its own settings and privacy terms; StrongHaul has not identified or verified that provider. A selected or detected city and equipment category may be placed in the Browse page URL when you search.</p>
-        <p>When the site or remote image files load, hosting infrastructure and image hosts may process technical request information such as IP address, request time, URL and browser headers. The exact collection and retention depend on the deployed infrastructure and providers and must be confirmed before launch.</p>
+        <p>When a web authentication session is created or refreshed, the backend stores the client IP address and browser User-Agent value with the refresh-session record. The IP address is also used for rate limiting. Hosting infrastructure and image hosts may separately process technical request data; production providers and their log-retention periods are not verified.</p>
       </>
     ),
   },
@@ -46,8 +46,8 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Equipment Owner Information',
     content: (
       <>
-        <p>Owner registration stores the account profile described above, including the phone number. In Owner Profile, an owner may save a WhatsApp number and explicitly consent to public display of contact details. The backend stores the consent timestamp. Withdrawing consent clears that timestamp and hides all of the owner’s listings from public browsing.</p>
-        <p>Owners can submit and edit equipment title, category, description, location and hourly or daily price. The listing service stores these details and active status. Listing review decisions are not currently returned by the backend, and this frontend does not display a fabricated review status. Equipment photographs are not collected.</p>
+        <p>Owner registration stores the account profile described above, including the phone number and legal-acceptance version and timestamp. In Owner Profile, an owner may save a WhatsApp number and explicitly consent to public display of contact details. The backend stores the consent timestamp. Withdrawing consent clears that timestamp and hides the owner’s listings from public browsing.</p>
+        <p>Owners can submit and edit equipment title, category, description, location, pricing and active status. Owners may upload JPG, PNG or WebP listing photos (up to 5 MB each, with a per-listing maximum enforced by the backend). Photo files are processed and stored by Cloudinary; the backend database stores the photo’s Cloudinary identifier, secure URL, listing association and status. Listing review decisions are not returned by the current listing API.</p>
       </>
     ),
   },
@@ -77,7 +77,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     content: (
       <>
         <p>Public listing details include the phone number the owner consented to display and, when provided, the owner’s WhatsApp number. These details are available to anyone viewing a public listing. Selecting a contact link starts a call or opens WhatsApp outside StrongHaul; StrongHaul does not receive the resulting conversation.</p>
-        <p>The Report listing form sends the listing identifier, selected reason and any optional details to the backend, where the report is stored for review. Report submissions are rate-limited using the request’s client IP address. Do not include personal or sensitive information in report details.</p>
+        <p>The Report listing form sends the listing identifier, selected reason and optional free-text details to the backend database. Report submissions are rate-limited using the request’s client IP address. Do not include personal or sensitive information in report details. A report-review or response workflow is not implemented.</p>
       </>
     ),
   },
@@ -86,7 +86,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Device and Technical Information',
     content: (
       <>
-        <p>The application does not contain code-defined analytics or a device-fingerprinting feature. The homepage can request browser geolocation permission and process coordinates locally to estimate a city. If you choose a city, that city and any selected category can be included in the Browse URL; precise coordinates are not sent to the authentication backend by the app. The backend’s rate limiter uses the request’s client IP address to apply request limits; its storage depends on deployment configuration.</p>
+        <p>The application does not contain code-defined analytics or a device-fingerprinting feature. The homepage can request browser geolocation permission and process coordinates locally to estimate a city. If you choose a city, that city and any selected category can be included in the Browse URL; precise coordinates are not sent to the authentication backend by the app. The backend stores the client IP address and User-Agent with refresh-session records and uses the client IP address for rate limiting; rate-limit storage depends on deployment configuration.</p>
         <p>The repository includes a Netlify Next.js build adapter, but the actual production host, CDN, access logs, error monitoring, log fields and retention periods were not verified. Providers used to deliver the site may process technical request information to operate or protect the service. StrongHaul must confirm the deployed setup and update this notice accordingly.</p>
         <p>Some images are loaded directly from Pexels and Unsplash image domains. A request to those image hosts may expose technical connection information, including your IP address and request headers, to the relevant host. StrongHaul has not verified those providers’ current retention, processing locations or terms for this deployment.</p>
       </>
@@ -108,8 +108,8 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'How We Share Personal Information',
     content: (
       <>
-        <p>Account registration and authentication data is sent to and stored by the connected StrongHaul authentication backend. When an owner consents to contact display, their phone number and optional WhatsApp number are shared with every visitor to their active public listings. If a visitor submits a listing report, the report content is sent to and stored by the backend. The app code does not show a personal-information sale or a configured third-party analytics, notification or advertising provider.</p>
-        <p>Technical information may be processed by the production hosting or CDN provider once deployed, and by remote image hosts when a browser requests their images. Actual providers, instructions, contracts, locations and log retention have not been verified.</p>
+        <p>Account registration and authentication data is sent to and stored by the connected StrongHaul authentication backend. Google receives and verifies Google sign-in credentials according to Google’s services; the backend receives the ID token and verifies it server-side. When an owner consents to contact display, their phone number and optional WhatsApp number are shared with visitors to active public listings. Listing photos are uploaded to Cloudinary, which processes and stores those files. Verification and password-reset email messages are sent through the configured SMTP service (Resend when the production settings use smtp.resend.com). Listing reports are stored by the backend.</p>
+        <p>The backend database provider is selected by the private <code>DATABASE_URL</code> setting; the production database host, provider and processing location have not been verified and must be supplied by the operator. Technical information may also be processed by production hosting/CDN providers and remote image hosts. Their identities, instructions, locations and log-retention periods have not been confirmed.</p>
         <p>Information may also need to be disclosed where required by law or a valid legal process, subject to applicable requirements. Owners can withdraw contact-display consent through Owner Profile; withdrawal removes their listings from public browse and detail pages.</p>
       </>
     ),
@@ -119,19 +119,19 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Third-Party Services and Integrations',
     content: (
       <>
-        <p>The frontend connects to StrongHaul’s FastAPI authentication backend. That backend uses SQLAlchemy models for accounts and refresh sessions, Argon2 password hashing and JWT access tokens. The backend settings default to SQLite for local development and require PostgreSQL, secure cookies and shared rate-limit storage for production; the actual deployment configuration has not been verified. A Supabase package is present in frontend dependencies, but no Supabase client or data connection is used in the inspected code.</p>
-        <p>No analytics, advertising, notification or email delivery integration was found. The repository is configured with a Netlify Next.js build plugin; whether the live service is hosted by Netlify and which associated services process production requests must be verified by the operator.</p>
-        <p>The current interface loads some image assets directly from Pexels and Unsplash. Third-party providers may process connection data when those assets load. StrongHaul should review provider terms, privacy notices, transfer arrangements and whether locally hosting assets is preferable before launch.</p>
+        <p>The frontend connects to StrongHaul’s FastAPI backend. The backend uses SQLAlchemy for accounts, listings, listing photos, reports, refresh sessions and verification codes; Argon2 for password hashing; and JWT access tokens. The database provider is selected by the private <code>DATABASE_URL</code> setting; the deployed database host is unknown from this code. Google Identity Services is used for Google sign-in, Cloudinary for listing-photo uploads and deletion, and the configured SMTP service for verification and password-reset emails (Resend when the configured host is <code>smtp.resend.com</code>). In development and tests, email codes are printed to the local console. Actual production database, mail and hosting settings must be confirmed by the operator.</p>
+        <p>A Supabase package is present in frontend dependencies, but no Supabase client or data connection is used in the inspected code. No notification or analytics service connection was found. The repository includes a Netlify Next.js build plugin, but the actual production host must be confirmed by the operator.</p>
+        <p>The current interface also loads some illustrative image assets from Pexels and Unsplash. Those providers may process connection data when images load; their terms, processing locations and transfer arrangements should be reviewed before launch.</p>
       </>
     ),
   },
   {
     id: 'cookies-and-tracking-technologies',
-    title: 'Cookies and Tracking Technologies',
+    title: 'Cookies',
     content: (
       <>
-        <p>The authentication backend sets <code>refresh_token</code> and <code>csrf_token</code> cookies for web sessions. Both are Secure, SameSite=Strict and scoped to <code>/api/v1/auth</code>; the refresh cookie is HttpOnly and the CSRF cookie is readable by the frontend. Their Max-Age defaults to 30 days. The frontend keeps the short-lived access token in memory. See the <Link href="/cookies" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Cookie Policy</Link> for the complete cookie and browser-storage inventory.</p>
-        <p>Remote image responses may set provider-controlled security cookies. Pexels image responses were observed setting Cloudflare bot-management and rate-limiting cookies; StrongHaul does not set or control them. No analytics cookies or advertising trackers were identified in the current frontend. The legacy demo auth key is removed from local storage when the auth provider initializes; the app does not write it. See the <Link href="/cookies" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Cookie Policy</Link> for the complete inventory.</p>
+        <p>After web sign-in, email verification or Google sign-in, the authentication backend sets first-party <code>refresh_token</code> and <code>csrf_token</code> cookies. Both are host-only, Secure, <code>SameSite=Strict</code> and scoped to <code>/api/v1/auth</code>. The refresh cookie is HttpOnly; the CSRF cookie is readable by frontend JavaScript and is returned in a request header for CSRF checks. Their Max-Age follows <code>REFRESH_TOKEN_EXPIRE_DAYS</code>, which defaults to 30 days. Refresh rotates both cookies; logout and account deletion clear them. The access token is held in memory and defaults to a 15-minute lifetime.</p>
+        <p>Pexels image responses were observed setting Cloudflare’s <code>__cf_bm</code> cookie (HttpOnly, Secure, SameSite=None, Partitioned; 30 minutes of inactivity) and <code>_cfuvid</code> cookie (HttpOnly, Secure, SameSite=None; browser-session lifetime). They are controlled by Cloudflare on its domain for provider security. Google may use provider-controlled cookies if the user chooses Google sign-in; their names and lifetimes are controlled by Google and may vary by browser/FedCM behavior. The app does not set analytics or advertising cookies. It only removes the legacy <code>localStorage["stronghaul-demo-auth"]</code> key; it does not write it. See the <Link href="/cookies" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Cookie Policy</Link> for additional browser-storage details.</p>
       </>
     ),
   },
@@ -140,8 +140,8 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Data Storage and Security',
     content: (
       <>
-        <p>The authentication backend stores account profile information, Argon2 password hashes and refresh-session records. Raw refresh tokens are held in HttpOnly cookies and only their hashes are stored in the database. Access tokens are kept in frontend memory. These controls describe the code, not an assurance that the production deployment is secure.</p>
-        <p>The backend uses SQLite by default for local development. Its production settings require a shared database and shared rate-limit storage, but production settings, hosting safeguards, backups, logs, access controls, incident response and processor agreements have not been verified. No security measure can be described as a guarantee.</p>
+        <p>The authentication backend stores account profile information, Argon2 password hashes, legal-acceptance versions and timestamp, listing details and Cloudinary photo metadata, reports, and refresh-session records. Raw refresh tokens are held in HttpOnly cookies and only their hashes are stored in the database. Refresh-session records include IP address and User-Agent values. Access tokens are kept in frontend memory. These controls describe code behavior, not a guarantee about production security.</p>
+        <p>The database connection and provider are configured by <code>DATABASE_URL</code>; the deployed database host is unknown. Production hosting safeguards, backups, logs, access controls, incident response and processor agreements have not been verified.</p>
       </>
     ),
   },
@@ -150,7 +150,8 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Data Retention and Deletion',
     content: (
       <>
-        <p>Account and refresh-session records are stored in the configured backend database. Refresh sessions have an expiry (30 days by default) and a revocation timestamp. No account-deletion endpoint or cleanup job for expired session rows was found, so account deletion handling and database retention periods need to be established. Local storage from the previous demo auth flow is cleared when the frontend auth provider initializes.</p>
+        <p>Owners can request account deletion from Owner Profile after re-confirming with their password or Google account and completing a final confirmation. The backend deletes the user, listings, listing-photo metadata, refresh sessions and verification codes; it also attempts to remove listing images from Cloudinary before completing deletion. Web refresh and CSRF cookies are cleared. A Cloudinary deletion failure pauses account deletion and returns an error for retry.</p>
+        <p>Reports attached to the deleted owner’s listings are unlinked, have free-text details removed and timestamps reduced to the month. These anonymized reports are retained for 12 months from account deletion, then removed by a daily backend cleanup task. Refresh sessions become unusable after 30 days by default; retention of expired session rows is not confirmed. Local storage from the previous demo auth flow is cleared when the frontend auth provider initializes.</p>
         <p>Form inputs that are only validated in component state are not stored by the app and generally disappear when the page is left or reloaded. Geolocation coordinates are used transiently in browser code and are not persisted by the app. Actual infrastructure log retention is not known.</p>
         <p>For production, StrongHaul should set and document retention periods by data type, delete or de-identify information when no longer needed, and retain information longer only where required or permitted by law.</p>
       </>
@@ -172,7 +173,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     content: (
       <>
         <p>Subject to applicable law, including Ghana’s Data Protection Act, 2012 (Act 843), you may have rights to request access to personal information, ask for inaccurate information to be corrected, request deletion where legally applicable, raise concerns about processing and withdraw consent where consent is the relevant lawful basis.</p>
-        <p>The authentication backend stores account information, but no account profile update/deletion endpoint or verified privacy-request channel is implemented. StrongHaul must publish a verified method for submitting access, correction, deletion and objection requests before launch and explain how requests will be verified and answered.</p>
+        <p>Owners can delete their account from Owner Profile using the reauthentication and confirmation flow described above. Other data-rights requests, including access or correction requests, do not have a dedicated verified privacy-request channel in the application; StrongHaul must publish one before launch and explain how such requests will be verified and answered.</p>
         <p>You may also raise a complaint with Ghana’s Data Protection Commission through its current official channels. StrongHaul’s registration status with the Commission has not been verified and is not represented here.</p>
       </>
     ),
@@ -212,7 +213,7 @@ const privacySections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Contact and Privacy Complaints',
     content: (
       <>
-        <p>No verified privacy email address, phone number or postal address is configured in this application. The <Link href="/help" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Help Center</Link> currently contains a frontend-only form; it does not send or save a message and should not be used for formal privacy requests or complaints.</p>
+        <p>TODO: add a verified privacy email address, phone number or postal address before launch. The <Link href="/help" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Help Center</Link> currently contains a frontend-only form; it does not send or save a message and should not be used for formal privacy requests or complaints.</p>
         <p>StrongHaul must publish and verify a privacy contact channel and establish a process for handling data-subject requests and complaints before public launch. Individuals may also contact Ghana’s Data Protection Commission through its current official channels. Do not send sensitive information through a form that is not connected to a secure service.</p>
       </>
     ),
@@ -260,12 +261,12 @@ export function PrivacyPage() {
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="flex items-center gap-3 text-accent">
             <Eye className="h-5 w-5" />
-            <p className="text-sm font-semibold uppercase tracking-wider">StrongHaul Privacy</p>
+            <p className="text-sm font-semibold uppercase tracking-wider">StrongHaul Privacy — DRAFT</p>
           </div>
           <h1 className="mt-4 text-4xl font-bold tracking-tight text-primary sm:text-5xl">Privacy Policy</h1>
           <p className="mt-4 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>
           <p className="mt-5 max-w-3xl border-l-2 border-warning bg-warning/10 px-4 py-3 text-sm leading-6 text-foreground">
-            Owner registration, listing management, public contact consent and listing reports are connected to the backend. Help Center support and subscription workflows remain prototypes. This policy requires review by a qualified Ghanaian privacy lawyer and confirmation against live hosting and backend practices before public launch.
+            DRAFT — Owner registration, listing management, photos, account deletion, public contact consent and listing reports are connected to the backend. Help Center support and subscription workflows remain prototypes. This policy requires review by qualified Ghanaian privacy counsel and confirmation against live provider settings before public launch.
           </p>
           <div className="mt-4 flex max-w-3xl items-start gap-3 border border-destructive/25 bg-destructive/5 p-4 text-sm leading-6 text-foreground">
             <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />

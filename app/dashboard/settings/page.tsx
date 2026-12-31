@@ -1,17 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { GoogleSignIn } from '@/components/auth/google-sign-in';
 import { useAuth } from '@/components/auth/auth-provider';
 import {
   getOwnerContact,
+  reauthenticateAccountDeletion,
   updateOwnerContact,
   type OwnerContact,
 } from '@/lib/auth-client';
 
 export default function OwnerProfilePage() {
-  const { accessToken } = useAuth();
+  const router = useRouter();
+  const { accessToken, user, deleteAccount } = useAuth();
   const [contact, setContact] = useState<OwnerContact | null>(null);
   const [phone, setPhone] = useState('');
   const [whatsappNumber, setWhatsappNumber] = useState('');
@@ -20,6 +24,13 @@ export default function OwnerProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [deletionPassword, setDeletionPassword] = useState('');
+  const [deletionConfirmationToken, setDeletionConfirmationToken] = useState('');
+  const [deletionPhrase, setDeletionPhrase] = useState('');
+  const [deletionConfirmed, setDeletionConfirmed] = useState(false);
+  const [isReauthenticating, setIsReauthenticating] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deletionError, setDeletionError] = useState('');
 
   const loadContact = useCallback(async () => {
     if (!accessToken) {
@@ -70,6 +81,69 @@ export default function OwnerProfilePage() {
       setError(saveError instanceof Error ? saveError.message : 'Could not save owner contact settings.');
     } finally {
       setIsSaving(false);
+    }
+  }
+
+  async function handlePasswordReauthentication(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!accessToken) return;
+    setIsReauthenticating(true);
+    setDeletionError('');
+    setDeletionConfirmationToken('');
+    try {
+      const challenge = await reauthenticateAccountDeletion(accessToken, {
+        password: deletionPassword,
+      });
+      setDeletionConfirmationToken(challenge.confirmation_token);
+      setDeletionPassword('');
+      setDeletionPhrase('');
+      setDeletionConfirmed(false);
+    } catch (reauthenticationError) {
+      setDeletionError(
+        reauthenticationError instanceof Error
+          ? reauthenticationError.message
+          : 'Could not confirm your identity.',
+      );
+    } finally {
+      setIsReauthenticating(false);
+    }
+  }
+
+  const handleGoogleReauthentication = useCallback(async (googleIdToken: string) => {
+    if (!accessToken) return;
+    setDeletionError('');
+    setDeletionConfirmationToken('');
+    try {
+      const challenge = await reauthenticateAccountDeletion(accessToken, {
+        google_id_token: googleIdToken,
+      });
+      setDeletionConfirmationToken(challenge.confirmation_token);
+      setDeletionPhrase('');
+      setDeletionConfirmed(false);
+    } catch (reauthenticationError) {
+      setDeletionError(
+        reauthenticationError instanceof Error
+          ? reauthenticationError.message
+          : 'Could not confirm your identity.',
+      );
+      throw reauthenticationError;
+    }
+  }, [accessToken]);
+
+  async function handleAccountDeletion() {
+    if (!deletionConfirmationToken || deletionPhrase !== 'DELETE' || !deletionConfirmed) return;
+    setIsDeleting(true);
+    setDeletionError('');
+    try {
+      await deleteAccount(deletionConfirmationToken);
+      router.replace('/');
+    } catch (deleteError) {
+      setDeletionError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : 'Account deletion failed. Your account has not been deleted.',
+      );
+      setIsDeleting(false);
     }
   }
 
@@ -159,6 +233,105 @@ export default function OwnerProfilePage() {
           Contact display consent recorded: {new Date(contact.contact_consent_at).toLocaleString()}
         </p>
       )}
+
+      <section className="mt-10 border-t border-destructive/30 pt-8" aria-labelledby="delete-account-heading">
+        <p className="text-sm font-semibold uppercase tracking-wider text-destructive">Account</p>
+        <h2 id="delete-account-heading" className="mt-2 text-xl font-bold text-primary">Delete account</h2>
+        <p className="mt-3 text-sm leading-6 text-muted-foreground">
+          This permanently removes your profile, listings, listing photos and active sessions. Listing reports linked
+          to your listings are unlinked and anonymized, then retained for 12 months after deletion before automatic
+          removal. This action cannot be undone.
+        </p>
+
+        {deletionError && (
+          <p role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+            {deletionError}
+          </p>
+        )}
+
+        {!deletionConfirmationToken ? (
+          <div className="mt-5 space-y-5">
+            {(user?.auth_provider === 'local' || user?.auth_provider === 'both') && (
+              <form onSubmit={handlePasswordReauthentication} className="max-w-md space-y-3">
+                <label htmlFor="delete-account-password" className="block text-sm font-medium text-foreground">
+                  Confirm with your password
+                </label>
+                <Input
+                  id="delete-account-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={deletionPassword}
+                  onChange={(event) => setDeletionPassword(event.target.value)}
+                  required
+                />
+                <Button type="submit" variant="outline" disabled={isReauthenticating || !deletionPassword}>
+                  {isReauthenticating ? 'Checking password...' : 'Continue'}
+                </Button>
+              </form>
+            )}
+
+            {(user?.auth_provider === 'google' || user?.auth_provider === 'both') && (
+              <div className="max-w-md space-y-3">
+                <p className="text-sm font-medium text-foreground">Or confirm with your Google account</p>
+                <GoogleSignIn
+                  buttonText="signin_with"
+                  onCredential={handleGoogleReauthentication}
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="mt-5 max-w-md space-y-4">
+            <p role="status" className="rounded-lg bg-success/10 p-3 text-sm text-success">
+              Identity confirmed. For your security, complete this deletion within five minutes.
+            </p>
+            <div className="space-y-2">
+              <label htmlFor="delete-account-confirmation" className="block text-sm font-medium text-foreground">
+                Type DELETE to confirm
+              </label>
+              <Input
+                id="delete-account-confirmation"
+                autoComplete="off"
+                value={deletionPhrase}
+                onChange={(event) => setDeletionPhrase(event.target.value)}
+              />
+            </div>
+            <label htmlFor="delete-account-final-confirmation" className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-foreground">
+              <input
+                id="delete-account-final-confirmation"
+                type="checkbox"
+                checked={deletionConfirmed}
+                onChange={(event) => setDeletionConfirmed(event.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-destructive"
+              />
+              <span>I understand this permanently deletes my account and its listings.</span>
+            </label>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={isDeleting || deletionPhrase !== 'DELETE' || !deletionConfirmed}
+                onClick={() => void handleAccountDeletion()}
+              >
+                {isDeleting ? 'Deleting account...' : 'Permanently delete account'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isDeleting}
+                onClick={() => {
+                  setDeletionConfirmationToken('');
+                  setDeletionPhrase('');
+                  setDeletionConfirmed(false);
+                  setDeletionError('');
+                }}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        )}
+      </section>
     </section>
   );
 }

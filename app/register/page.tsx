@@ -9,7 +9,7 @@ import { GoogleSignIn } from '@/components/auth/google-sign-in';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { registerAccount } from '@/lib/auth-client';
+import { LEGAL_DOCUMENT_VERSION, registerAccount } from '@/lib/auth-client';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -18,6 +18,7 @@ export default function RegisterPage() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -27,6 +28,11 @@ export default function RegisterPage() {
 
     if (!fullName.trim() || !email.trim() || !phone.trim() || !password || !confirmPassword) {
       setError('Please complete all required fields.');
+      return;
+    }
+
+    if (!termsAccepted) {
+      setError('You must agree to the Terms and Privacy Policy to create an account.');
       return;
     }
 
@@ -49,6 +55,9 @@ export default function RegisterPage() {
         password,
         role: 'owner',
         marketing_consent: false,
+        terms_accepted: true,
+        terms_version: LEGAL_DOCUMENT_VERSION,
+        privacy_version: LEGAL_DOCUMENT_VERSION,
       });
       router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
     } catch (submitError) {
@@ -93,11 +102,28 @@ export default function RegisterPage() {
 
         {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
+        <label htmlFor="register-legal-acceptance" className="flex cursor-pointer items-start gap-3 text-sm leading-6 text-foreground">
+          <input
+            id="register-legal-acceptance"
+            type="checkbox"
+            checked={termsAccepted}
+            onChange={(event) => setTermsAccepted(event.target.checked)}
+            required
+            className="mt-1 h-4 w-4 shrink-0 accent-primary"
+          />
+          <span>
+            I agree to the{' '}
+            <Link href="/terms" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Terms</Link>
+            {' '}and{' '}
+            <Link href="/privacy" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">Privacy Policy</Link>.
+          </span>
+        </label>
         <Button type="submit" disabled={isSubmitting} className="h-12 w-full bg-accent text-base font-semibold text-accent-foreground hover:bg-accent/90">
           {isSubmitting ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Creating account...</> : <>Create account <ArrowRight className="ml-2 h-4 w-4" /></>}
         </Button>
       </form>
       <GoogleSignIn
+        termsAccepted={termsAccepted}
         onAuthenticated={(signedInUser) => {
           router.replace(signedInUser.role === 'owner' ? '/dashboard' : '/browse');
         }}

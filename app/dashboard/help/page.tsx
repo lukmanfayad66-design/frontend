@@ -13,7 +13,7 @@ const helpArticles = [
   {
     category: 'Equipment listing',
     title: 'What information should I include in my listing?',
-    content: 'Add a title, category, description, location and hourly or daily price. Photos are not available yet. Add a phone number and consent to displaying it before expecting the listing to appear publicly.',
+    content: 'Add a title, category, description, location and the required price details. You can upload JPG, PNG or WebP photos to your listing. Add a phone number and consent to displaying it before expecting the listing to appear publicly.',
   },
   {
     category: 'Subscription',

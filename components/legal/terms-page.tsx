@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ChevronDown, FileText } from 'lucide-react';
 
-const lastUpdated = 'November 8, 2026';
+const lastUpdated = 'December 31, 2026';
 
 const termsSections: { id: string; title: string; content: ReactNode }[] = [
   {
@@ -96,7 +96,7 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
       <>
         <p>Owners are responsible for their listing information and for ensuring that equipment is legally available for rental. Listings must be accurate and must not be misleading, fraudulent or unlawful.</p>
         <p>Publication of a listing does not mean StrongHaul has inspected, tested, certified, approved or guaranteed the equipment. StrongHaul does not automatically inspect or certify every listed machine.</p>
-        <p>To the extent permitted by applicable law, StrongHaul may review, restrict or remove listings that appear inaccurate, misleading, fraudulent, prohibited or otherwise inconsistent with these Terms. A listing may also be unavailable or changed by its owner at any time.</p>
+        <p>The site provides a listing-report form, but no report-review, moderation, appeal or removal workflow is implemented or promised by these Terms. A listing may be changed or deactivated by its owner; visitors should verify details directly with the owner.</p>
       </>
     ),
   },
@@ -124,8 +124,8 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
     content: (
       <>
         <p>Equipment owners determine their own rental prices. Owners and renters are responsible for confirming payment methods, amounts, due dates, deposits and any additional charges directly before making a rental arrangement.</p>
-        <p>StrongHaul does not currently process, hold, protect or guarantee rental payments. Do not assume that a payment made to another user is secured or recoverable through StrongHaul.</p>
-        <p>If StrongHaul introduces subscription fees or paid listing plans, those platform fees will be separate from rental payments between owners and renters. Any applicable platform price and billing terms will be presented before a user makes a purchase. Subscription checkout is not currently available in the frontend.</p>
+        <p>StrongHaul only connects equipment owners and potential renters. StrongHaul does not collect, process, hold or facilitate rental payments. Owners and renters arrange any payment directly with each other and bear the associated risks; StrongHaul cannot recover or guarantee those payments.</p>
+        <p>Paid subscription plans or platform checkout are not currently connected to a payment service. No platform fee is collected through the website.</p>
       </>
     ),
   },
@@ -135,7 +135,7 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
     content: (
       <>
         <p>Owners and renters should establish cancellation conditions before confirming a rental. Because rental arrangements are made directly between those parties, they should first try to address disagreements with each other and refer to the terms they agreed.</p>
-        <p>Users may contact StrongHaul to report suspected platform misuse, a listing concern or another issue involving the platform. StrongHaul may review reports and take appropriate action within its responsibilities as a marketplace, subject to applicable law.</p>
+        <p>Visitors can submit a listing report through the report form. The report is stored by the backend, but the application does not currently provide a review status, response or dispute-resolution workflow. The Help Center support form does not send or store submissions.</p>
         <p>StrongHaul does not guarantee that it will resolve a private dispute between an owner and renter, recover funds, or require either party to take a particular action.</p>
       </>
     ),
@@ -220,8 +220,7 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Suspension and Termination',
     content: (
       <>
-        <p>Subject to applicable law, StrongHaul may restrict, suspend or terminate access to an account or listing where there is a reasonable basis to believe the user has engaged in fraud, serious or repeated violations of these Terms, unlawful conduct, a security risk or conduct that may harm users or the platform.</p>
-        <p>Where appropriate and lawful, StrongHaul may provide notice and an opportunity to address an issue. Suspension or termination does not remove obligations or rights that arose before it, or requirements imposed by law.</p>
+        <p>The application currently provides no user-facing account restriction, suspension, appeal or moderation workflow. A user may deactivate their own listing in the owner dashboard or request account deletion in Owner Profile. This section does not promise that StrongHaul can intervene in a private rental dispute or promptly remove a reported listing.</p>
       </>
     ),
   },
@@ -257,7 +256,7 @@ const termsSections: { id: string; title: string; content: ReactNode }[] = [
     title: 'Contact Information',
     content: (
       <>
-        <p>No verified contact address for Terms of Service enquiries is currently configured in this application. The site’s Help Center is available for general guidance at <Link href="/help" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">/help</Link>, but its support form is a frontend demonstration and does not transmit or store messages.</p>
+        <p>TODO: add verified contact details for Terms of Service enquiries. The site’s Help Center is available for general guidance at <Link href="/help" className="font-semibold text-accent underline underline-offset-4 hover:text-primary">/help</Link>, but its support form is a frontend demonstration and does not transmit or store messages.</p>
         <p>Do not use the demonstration form to send formal legal notices, urgent safety reports or sensitive information. StrongHaul should publish and verify a contact channel before launch.</p>
       </>
     ),
@@ -305,12 +304,12 @@ export function TermsPage() {
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="flex items-center gap-3 text-accent">
             <FileText className="h-5 w-5" />
-            <p className="text-sm font-semibold uppercase tracking-wider">StrongHaul Legal</p>
+            <p className="text-sm font-semibold uppercase tracking-wider">StrongHaul Legal — DRAFT</p>
           </div>
           <h1 className="mt-4 text-4xl font-bold tracking-tight text-primary sm:text-5xl">Terms of Service</h1>
           <p className="mt-4 text-sm text-muted-foreground">Last updated: {lastUpdated}</p>
           <p className="mt-5 max-w-3xl border-l-2 border-warning bg-warning/10 px-4 py-3 text-sm leading-6 text-foreground">
-            Draft for review by a qualified Ghanaian lawyer before public launch. These terms describe the current marketplace model and should be finalized against StrongHaul’s implemented services and policies.
+            DRAFT — TODO: add verified legal contact details. Review these Terms with qualified Ghanaian counsel and confirm them against StrongHaul’s implemented services before public launch.
           </p>
         </div>
       </header>

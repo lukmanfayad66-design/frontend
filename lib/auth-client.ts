@@ -1,5 +1,7 @@
 export type AccountType = 'owner' | 'renter';
 
+export const LEGAL_DOCUMENT_VERSION = 'draft-2026-12-31';
+
 export type AuthUser = {
   id: string;
   name: string;
@@ -22,6 +24,9 @@ export type RegistrationPayload = {
   password: string;
   role: 'owner';
   marketing_consent: boolean;
+  terms_accepted: true;
+  terms_version: string;
+  privacy_version: string;
 };
 
 export type OwnerContact = {
@@ -168,12 +173,16 @@ export async function signInRequest(email: string, password: string): Promise<Au
 
 export async function googleSignInRequest(
   idToken: string,
+  termsAccepted: boolean,
   phone?: string,
 ): Promise<AuthSession> {
   const response = await requestJson<AuthResponse>('/auth/google', {
     method: 'POST',
     body: JSON.stringify({
       id_token: idToken,
+      terms_accepted: termsAccepted,
+      terms_version: LEGAL_DOCUMENT_VERSION,
+      privacy_version: LEGAL_DOCUMENT_VERSION,
       ...(phone ? { phone } : {}),
     }),
   });
@@ -217,5 +226,34 @@ export function updateOwnerContact(accessToken: string, payload: OwnerContactPay
     method: 'PATCH',
     headers: { Authorization: `Bearer ${accessToken}` },
     body: JSON.stringify(payload),
+  });
+}
+
+export type AccountDeletionChallenge = {
+  confirmation_token: string;
+  expires_in_seconds: number;
+};
+
+export type AccountDeletionReauthentication = {
+  password?: string;
+  google_id_token?: string;
+};
+
+export function reauthenticateAccountDeletion(
+  accessToken: string,
+  payload: AccountDeletionReauthentication,
+) {
+  return requestJson<AccountDeletionChallenge>('/users/me/deletion/reauthenticate', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteAccountRequest(accessToken: string, confirmationToken: string) {
+  return requestJson<void>('/users/me', {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify({ confirmation_token: confirmationToken }),
   });
 }
