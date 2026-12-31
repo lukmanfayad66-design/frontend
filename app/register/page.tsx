@@ -68,7 +68,7 @@ export default function RegisterPage() {
 
   return (
     <AuthShell
-      eyebrow="Create account"
+      eyebrow="Get started"
       title="Join Stronghaul"
       description="Create an equipment owner account to list and manage your equipment."
     >
@@ -119,7 +119,7 @@ export default function RegisterPage() {
           </span>
         </label>
         <Button type="submit" disabled={isSubmitting} className="h-12 w-full bg-accent text-base font-semibold text-accent-foreground hover:bg-accent/90">
-          {isSubmitting ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Creating account...</> : <>Create account <ArrowRight className="ml-2 h-4 w-4" /></>}
+          {isSubmitting ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Getting started...</> : <>Get started <ArrowRight className="ml-2 h-4 w-4" /></>}
         </Button>
       </form>
       <GoogleSignIn
