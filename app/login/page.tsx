@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { GoogleSignIn } from '@/components/auth/google-sign-in';
 import { Button } from '@/components/ui/button';
@@ -23,8 +24,16 @@ export default function LoginPage() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const redirectingAfterLogin = useRef(false);
+
+  useEffect(() => {
+    if (searchParams.get('reason') === 'session-expired') {
+      setError('Your session has expired. Please sign in again.');
+      toast.error('Your session has expired. Please sign in again.');
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     if (status !== 'authenticated' || !user || redirectingAfterLogin.current) return;
@@ -52,6 +61,7 @@ export default function LoginPage() {
         return;
       }
       const signedInUser = result;
+      toast.success('Signed in successfully.');
       const requestedPath = searchParams.get('redirect');
       const isOwnerPath = requestedPath === '/dashboard' || requestedPath?.startsWith('/dashboard/');
       const destination = signedInUser.role === 'admin'
@@ -67,6 +77,8 @@ export default function LoginPage() {
         return;
       }
       setError(submitError instanceof Error ? submitError.message : 'Sign in failed. Please try again.');
+      if (submitError instanceof AuthApiError) setFieldErrors(submitError.fieldErrors);
+      toast.error(submitError instanceof Error ? submitError.message : 'Sign in failed. Please try again.');
       setIsSubmitting(false);
       return;
     }
@@ -84,12 +96,14 @@ export default function LoginPage() {
         throw new Error('This account is not authorized to access the admin area.');
       }
       router.replace('/admin');
+      toast.success('Signed in successfully.');
     } catch (verificationError) {
       setError(
         verificationError instanceof Error
           ? verificationError.message
           : 'Could not verify the admin sign-in code.',
       );
+      toast.error(verificationError instanceof Error ? verificationError.message : 'Could not verify the admin sign-in code.');
       setIsSubmitting(false);
       redirectingAfterLogin.current = false;
     }
@@ -151,10 +165,16 @@ export default function LoginPage() {
             type="email"
             autoComplete="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setFieldErrors((current) => ({ ...current, email: '' }));
+            }}
             placeholder="you@example.com"
             required
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
           />
+          {fieldErrors.email && <p id="login-email-error" role="alert" className="text-sm text-destructive">{fieldErrors.email}</p>}
         </div>
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -170,10 +190,15 @@ export default function LoginPage() {
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onChange={(event) => {
+                setPassword(event.target.value);
+                setFieldErrors((current) => ({ ...current, password: '' }));
+              }}
               placeholder="Enter your password"
               required
               className="pr-12"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
             />
             <button
               type="button"
@@ -184,6 +209,7 @@ export default function LoginPage() {
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
+          {fieldErrors.password && <p id="login-password-error" role="alert" className="text-sm text-destructive">{fieldErrors.password}</p>}
         </div>
 
         {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}

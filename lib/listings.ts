@@ -1,4 +1,10 @@
 import type { Listing, ListingPhoto, PriceUnit, PublicListing } from '@/types';
+import {
+  getApiError,
+  getConnectionError,
+  redirectToLoginForExpiredSession,
+  type ApiFieldErrors,
+} from '@/lib/api-errors';
 
 export type ListingPayload = {
   title: string;
@@ -29,7 +35,11 @@ type ApiErrorBody = {
 };
 
 export class ListingApiError extends Error {
-  constructor(message: string, public readonly status: number) {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly fieldErrors: ApiFieldErrors = {},
+  ) {
     super(message);
     this.name = 'ListingApiError';
   }
@@ -73,22 +83,15 @@ async function requestJson<T>(path: string, accessToken?: string, init: RequestI
       },
     });
   } catch {
-    throw new ListingApiError('Could not reach the listing service. Check that the backend is running.', 0);
+    throw new ListingApiError(getConnectionError(), 0);
   }
 
   if (!response.ok) {
     const body = await response.json().catch(() => null) as ApiErrorBody | null;
-    const detail = body?.detail;
-    const message = typeof detail === 'string'
-      ? detail
-      : Array.isArray(detail)
-        ? detail.map((item) => {
-            if (!item || typeof item !== 'object') return '';
-            const entry = item as Record<string, unknown>;
-            return typeof entry.message === 'string' ? entry.message : '';
-          }).filter(Boolean).join(' ')
-        : 'The listing request failed.';
-    throw new ListingApiError(message, response.status);
+    const authenticated = Boolean(accessToken);
+    if (response.status === 401 && authenticated) redirectToLoginForExpiredSession();
+    const error = getApiError(response.status, body, 'The listing request failed.', { authenticated });
+    throw new ListingApiError(error.message, response.status, error.fieldErrors);
   }
 
   return response.json() as Promise<T>;

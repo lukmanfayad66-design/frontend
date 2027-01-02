@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, LoaderCircle, MailCheck } from 'lucide-react';
+import { toast } from 'sonner';
 import { AuthShell } from '@/components/auth/auth-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,9 +41,12 @@ export default function VerifyEmailPage() {
     setIsSubmitting(true);
     try {
       const user = await verifyEmail(email.trim(), code);
+      toast.success('Email verified. You are signed in.');
       router.replace(user.role === 'owner' ? '/dashboard' : '/browse');
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : 'Verification failed. Please try again.');
+      const message = submitError instanceof Error ? submitError.message : 'Verification failed. Please try again.';
+      setError(message);
+      toast.error(message);
       setIsSubmitting(false);
     }
   }
@@ -54,8 +58,11 @@ export default function VerifyEmailPage() {
     try {
       const result = await resendVerificationCode(email.trim());
       setNotice(result.message);
+      toast.success(result.message);
     } catch (resendError) {
-      setError(resendError instanceof Error ? resendError.message : 'Could not resend the verification code.');
+      const message = resendError instanceof Error ? resendError.message : 'Could not resend the verification code.';
+      setError(message);
+      toast.error(message);
     } finally {
       setIsResending(false);
     }

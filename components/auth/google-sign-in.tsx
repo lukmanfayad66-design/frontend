@@ -2,6 +2,7 @@
 
 import Script from 'next/script';
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useAuth } from '@/components/auth/auth-provider';
 import { AuthApiError, type AuthUser } from '@/lib/auth-client';
 import { Button } from '@/components/ui/button';
@@ -73,9 +74,14 @@ export function GoogleSignIn({
   const [error, setError] = useState('');
   const canUseGoogle = Boolean(onCredential || termsAccepted);
 
+  function showError(message: string) {
+    setError(message);
+    toast.error(message);
+  }
+
   async function submitCredential(idToken: string, phoneNumber?: string) {
     if (!onCredential && !termsAccepted) {
-      setError('Please agree to the Terms and Privacy Policy before continuing with Google.');
+      showError('Please agree to the Terms and Privacy Policy before continuing with Google.');
       return;
     }
     if (submissionActive.current) return;
@@ -105,7 +111,7 @@ export function GoogleSignIn({
         setRequiresPhone(true);
         return;
       }
-      setError(signInError instanceof Error ? signInError.message : 'Google sign-in failed. Please try again.');
+      showError(signInError instanceof Error ? signInError.message : 'Google sign-in failed. Please try again.');
     } finally {
       submissionActive.current = false;
       setIsSubmitting(false);
@@ -145,7 +151,7 @@ export function GoogleSignIn({
         use_fedcm_for_button: true,
         callback: (response) => {
           if (!response.credential) {
-            setError('Google did not return a sign-in credential. Please try again.');
+            showError('Google did not return a sign-in credential. Please try again.');
             return;
           }
           void credentialHandler.current?.(response.credential);
@@ -153,7 +159,7 @@ export function GoogleSignIn({
       });
       initializedIdentity.current = identity;
     } catch {
-      setError('Google sign-in could not be initialized. Please try again later.');
+      showError('Google sign-in could not be initialized. Please try again later.');
     }
   }, [scriptReady]);
 
@@ -173,7 +179,7 @@ export function GoogleSignIn({
         width: buttonWidth,
       });
     } catch {
-      setError('Google sign-in could not be displayed. Please try again later.');
+      showError('Google sign-in could not be displayed. Please try again later.');
     }
   }, [buttonText, buttonWidth, scriptReady]);
 
@@ -211,7 +217,7 @@ export function GoogleSignIn({
             strategy="afterInteractive"
             onLoad={() => setScriptReady(true)}
             onReady={() => setScriptReady(true)}
-            onError={() => setError('Google sign-in could not be loaded. Please try again later.')}
+            onError={() => showError('Google sign-in could not be loaded. Please try again later.')}
           />
         </>
       ) : (

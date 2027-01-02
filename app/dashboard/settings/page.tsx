@@ -2,11 +2,23 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { GoogleSignIn } from '@/components/auth/google-sign-in';
 import { useAuth } from '@/components/auth/auth-provider';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  AuthApiError,
   getOwnerContact,
   reauthenticateAccountDeletion,
   updateOwnerContact,
@@ -31,6 +43,8 @@ export default function OwnerProfilePage() {
   const [isReauthenticating, setIsReauthenticating] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deletionError, setDeletionError] = useState('');
+  const [contactFieldErrors, setContactFieldErrors] = useState<Record<string, string>>({});
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const loadContact = useCallback(async () => {
     if (!accessToken) {
@@ -62,6 +76,7 @@ export default function OwnerProfilePage() {
     setIsSaving(true);
     setError('');
     setNotice('');
+    setContactFieldErrors({});
     try {
       const updated = await updateOwnerContact(accessToken, {
         phone: phone.trim(),
@@ -77,8 +92,12 @@ export default function OwnerProfilePage() {
           ? 'Contact consent saved. Your active listings can now appear publicly.'
           : 'Consent withdrawn. Your listings are hidden from public browsing.',
       );
+      toast.success('Contact settings saved.');
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Could not save owner contact settings.');
+      const message = saveError instanceof Error ? saveError.message : 'Could not save owner contact settings.';
+      setError(message);
+      if (saveError instanceof AuthApiError) setContactFieldErrors(saveError.fieldErrors);
+      toast.error(message);
     } finally {
       setIsSaving(false);
     }
@@ -99,11 +118,13 @@ export default function OwnerProfilePage() {
       setDeletionPhrase('');
       setDeletionConfirmed(false);
     } catch (reauthenticationError) {
+      const message = reauthenticationError instanceof Error
+        ? reauthenticationError.message
+        : 'Could not confirm your identity.';
       setDeletionError(
-        reauthenticationError instanceof Error
-          ? reauthenticationError.message
-          : 'Could not confirm your identity.',
+        message,
       );
+      toast.error(message);
     } finally {
       setIsReauthenticating(false);
     }
@@ -121,11 +142,13 @@ export default function OwnerProfilePage() {
       setDeletionPhrase('');
       setDeletionConfirmed(false);
     } catch (reauthenticationError) {
+      const message = reauthenticationError instanceof Error
+        ? reauthenticationError.message
+        : 'Could not confirm your identity.';
       setDeletionError(
-        reauthenticationError instanceof Error
-          ? reauthenticationError.message
-          : 'Could not confirm your identity.',
+        message,
       );
+      toast.error(message);
       throw reauthenticationError;
     }
   }, [accessToken]);
@@ -136,13 +159,16 @@ export default function OwnerProfilePage() {
     setDeletionError('');
     try {
       await deleteAccount(deletionConfirmationToken);
+      toast.success('Your account has been deleted.');
       router.replace('/');
     } catch (deleteError) {
+      const message = deleteError instanceof Error
+        ? deleteError.message
+        : 'Account deletion failed. Your account has not been deleted.';
       setDeletionError(
-        deleteError instanceof Error
-          ? deleteError.message
-          : 'Account deletion failed. Your account has not been deleted.',
+        message,
       );
+      toast.error(message);
       setIsDeleting(false);
     }
   }
@@ -186,10 +212,16 @@ export default function OwnerProfilePage() {
               autoComplete="tel"
               placeholder="+233 24 123 4567 or 024 123 4567"
               value={phone}
-              onChange={(event) => setPhone(event.target.value)}
+              onChange={(event) => {
+                setPhone(event.target.value);
+                setContactFieldErrors((current) => ({ ...current, phone: '' }));
+              }}
+              aria-invalid={Boolean(contactFieldErrors.phone)}
+              aria-describedby={contactFieldErrors.phone ? 'owner-phone-error' : undefined}
               required
               maxLength={32}
             />
+            {contactFieldErrors.phone && <p id="owner-phone-error" role="alert" className="text-sm text-destructive">{contactFieldErrors.phone}</p>}
             <p className="text-xs text-muted-foreground">Use a Ghanaian or international number.</p>
           </div>
 
@@ -311,7 +343,7 @@ export default function OwnerProfilePage() {
                 type="button"
                 variant="destructive"
                 disabled={isDeleting || deletionPhrase !== 'DELETE' || !deletionConfirmed}
-                onClick={() => void handleAccountDeletion()}
+                onClick={() => setIsDeleteDialogOpen(true)}
               >
                 {isDeleting ? 'Deleting account...' : 'Permanently delete account'}
               </Button>
@@ -331,6 +363,29 @@ export default function OwnerProfilePage() {
             </div>
           </div>
         )}
+        <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Permanently delete your account?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Your profile, listings, contact details, photos, and active sessions will be removed. This cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={isDeleting} className="w-full sm:w-auto">Go back</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={isDeleting}
+                onClick={(event) => {
+                  event.preventDefault();
+                  void handleAccountDeletion();
+                }}
+                className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 sm:w-auto"
+              >
+                {isDeleting ? 'Deleting account...' : 'Delete my account'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </section>
     </section>
   );

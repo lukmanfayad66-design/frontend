@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { SiteShell } from '@/components/site-shell';
 import { AuthProvider } from '@/components/auth/auth-provider';
+import { Toaster } from '@/components/ui/sonner';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -32,6 +33,7 @@ export default function RootLayout({
       <body className={inter.className}>
         <AuthProvider>
           <SiteShell>{children}</SiteShell>
+          <Toaster position="top-center" closeButton richColors />
         </AuthProvider>
       </body>
     </html>

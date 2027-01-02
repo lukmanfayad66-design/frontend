@@ -25,7 +25,7 @@ export type OwnerNotifications = {
 
 export const OWNER_NOTIFICATIONS_UPDATED = 'stronghaul:owner-notifications-updated';
 
-type ErrorResponse = { detail?: unknown };
+import { getApiError, getConnectionError, redirectToLoginForExpiredSession } from '@/lib/api-errors';
 
 async function requestJson<T>(
   path: string,
@@ -45,16 +45,16 @@ async function requestJson<T>(
       },
     });
   } catch {
-    throw new Error('Could not reach the notification service. Check your connection and try again.');
+    throw new Error(getConnectionError());
   }
 
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as ErrorResponse | null;
-    throw new Error(
-      typeof body?.detail === 'string'
-        ? body.detail
-        : 'Could not load your notifications. Please try again.',
-    );
+    const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+    if (response.status === 401) redirectToLoginForExpiredSession();
+    const error = getApiError(response.status, body, 'Could not load your notifications. Please try again.', {
+      authenticated: response.status === 401,
+    });
+    throw new Error(error.message);
   }
 
   return response.json() as Promise<T>;

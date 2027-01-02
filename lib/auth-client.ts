@@ -1,3 +1,10 @@
+import {
+  getApiError,
+  getConnectionError,
+  redirectToLoginForExpiredSession,
+  type ApiFieldErrors,
+} from '@/lib/api-errors';
+
 export type AccountType = 'owner' | 'renter' | 'admin';
 
 export const LEGAL_DOCUMENT_VERSION = 'draft-2026-12-31';
@@ -81,24 +88,25 @@ export class AuthApiError extends Error {
   status: number;
   code?: string;
   email?: string;
+  fieldErrors: ApiFieldErrors;
 
-  constructor(message: string, status: number, code?: string, email?: string) {
+  constructor(
+    message: string,
+    status: number,
+    code?: string,
+    email?: string,
+    fieldErrors: ApiFieldErrors = {},
+  ) {
     super(message);
     this.name = 'AuthApiError';
     this.status = status;
     this.code = code;
     this.email = email;
+    this.fieldErrors = fieldErrors;
   }
 }
 
 const apiBasePath = '/api/v1';
-
-function validationMessage(item: unknown) {
-  if (!item || typeof item !== 'object') return '';
-  const entry = item as Record<string, unknown>;
-  if (typeof entry.message === 'string') return entry.message;
-  return typeof entry.msg === 'string' ? entry.msg : '';
-}
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
@@ -114,22 +122,20 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
       },
     });
   } catch {
-    throw new AuthApiError('Could not reach the authentication service. Check that the backend is running.', 0);
+    throw new AuthApiError(getConnectionError(), 0);
   }
 
   if (!response.ok) {
     const body = await response.json().catch(() => null) as ErrorBody | null;
-    const detail = body?.detail;
-    const message = typeof detail === 'string'
-      ? detail
-      : Array.isArray(detail)
-        ? detail.map(validationMessage).filter(Boolean).join(' ')
-        : 'Authentication request failed.';
+    const authenticated = path.startsWith('/users/me');
+    if (response.status === 401 && authenticated) redirectToLoginForExpiredSession();
+    const error = getApiError(response.status, body, 'Authentication request failed.', { authenticated });
     throw new AuthApiError(
-      message,
+      error.message,
       response.status,
       typeof body?.code === 'string' ? body.code : undefined,
       typeof body?.email === 'string' ? body.email : undefined,
+      error.fieldErrors,
     );
   }
 

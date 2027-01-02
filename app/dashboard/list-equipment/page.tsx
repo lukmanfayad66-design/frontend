@@ -11,9 +11,20 @@ import {
 } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, LoaderCircle, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '@/components/auth/auth-provider';
 import { AppSelect } from '@/components/ui/app-select';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import {
   createListing,
   deleteOwnerListingPhoto,
@@ -25,6 +36,7 @@ import {
   resolveListingEquipmentType,
   updateListing,
   uploadOwnerListingPhoto,
+  ListingApiError,
   type ListingPayload,
 } from '@/lib/listings';
 import type { Listing, ListingPhoto, PriceUnit } from '@/types';
@@ -45,12 +57,22 @@ export default function ListEquipmentPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<ListingPhoto[]>([]);
   const [photoLimit, setPhotoLimit] = useState<number | null>(null);
   const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
   const [deletingPhotoId, setDeletingPhotoId] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState('');
   const [photoNotice, setPhotoNotice] = useState('');
+  const [photoToDelete, setPhotoToDelete] = useState<ListingPhoto | null>(null);
+
+  function clearFieldError(...fields: string[]) {
+    setFieldErrors((current) => {
+      const next = { ...current };
+      fields.forEach((field) => delete next[field]);
+      return next;
+    });
+  }
 
   const loadListing = useCallback(async (signal?: AbortSignal) => {
     setIsLoading(true);
@@ -108,6 +130,7 @@ export default function ListEquipmentPage() {
     }
     setIsSaving(true);
     setError('');
+    setFieldErrors({});
     const payload: ListingPayload = {
       title,
       equipment_type: equipmentType,
@@ -120,15 +143,20 @@ export default function ListEquipmentPage() {
     try {
       if (listingId) {
         await updateListing(accessToken, listingId, payload);
+        toast.success('Listing changes saved.');
         router.push('/dashboard/equipment?saved=1');
       } else {
         const created = await createListing(accessToken, payload);
+        toast.success('Listing created.');
         router.push(
           `/dashboard/list-equipment?id=${encodeURIComponent(created.id)}&created=1`,
         );
       }
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Could not save this listing.');
+      const message = saveError instanceof Error ? saveError.message : 'Could not save this listing.';
+      setError(message);
+      if (saveError instanceof ListingApiError) setFieldErrors(saveError.fieldErrors);
+      toast.error(message);
     } finally {
       setIsSaving(false);
     }
@@ -148,7 +176,9 @@ export default function ListEquipmentPage() {
     }
 
     if (photos.length + selectedFiles.length > photoLimit) {
-      setPhotoError(`You can add ${photoLimit} photos total. Remove a photo before adding another.`);
+      const message = `You can add ${photoLimit} photos total. Remove a photo before adding another.`;
+      setPhotoError(message);
+      toast.error(message);
       return;
     }
 
@@ -158,7 +188,9 @@ export default function ListEquipmentPage() {
       (file) => !allowedTypes.has(file.type) || file.size === 0 || file.size > maxSizeBytes,
     );
     if (invalidFile) {
-      setPhotoError('Photos must be JPG, PNG, or WebP and no larger than 5 MB each.');
+      const message = 'Photos must be JPG, PNG, or WebP and no larger than 5 MB each.';
+      setPhotoError(message);
+      toast.error(message);
       return;
     }
 
@@ -170,9 +202,14 @@ export default function ListEquipmentPage() {
         setPhotos(collection.photos);
         setPhotoLimit(collection.max_photos);
       }
-      if (selectedFiles.length > 0) setPhotoNotice('Photo upload complete.');
+      if (selectedFiles.length > 0) {
+        setPhotoNotice('Photo upload complete.');
+        toast.success('Photo upload complete.');
+      }
     } catch (uploadError) {
-      setPhotoError(uploadError instanceof Error ? uploadError.message : 'Could not upload these photos.');
+      const message = uploadError instanceof Error ? uploadError.message : 'Could not upload these photos.';
+      setPhotoError(message);
+      toast.error(message);
     } finally {
       setIsUploadingPhotos(false);
     }
@@ -189,10 +226,14 @@ export default function ListEquipmentPage() {
       setPhotos(collection.photos);
       setPhotoLimit(collection.max_photos);
       setPhotoNotice('Photo deleted.');
+      toast.success('Photo deleted.');
     } catch (deleteError) {
-      setPhotoError(deleteError instanceof Error ? deleteError.message : 'Could not delete this photo.');
+      const message = deleteError instanceof Error ? deleteError.message : 'Could not delete this photo.';
+      setPhotoError(message);
+      toast.error(message);
     } finally {
       setDeletingPhotoId(null);
+      setPhotoToDelete(null);
     }
   }
 
@@ -245,7 +286,8 @@ export default function ListEquipmentPage() {
           )}
           <label className="block text-sm font-medium text-primary">
             Title
-            <input required minLength={2} maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+            <input id="listing-title" required minLength={2} maxLength={160} value={title} onChange={(event) => { setTitle(event.target.value); clearFieldError('title'); }} aria-invalid={Boolean(fieldErrors.title)} aria-describedby={fieldErrors.title ? 'listing-title-error' : undefined} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+            {fieldErrors.title && <span id="listing-title-error" role="alert" className="mt-1 block text-sm text-destructive">{fieldErrors.title}</span>}
           </label>
 
           <label className="block text-sm font-medium text-primary">
@@ -263,10 +305,12 @@ export default function ListEquipmentPage() {
                 }
                 setEquipmentType(nextEquipmentType);
                 if (nextEquipmentType !== 'Other') setOtherEquipmentType('');
+                clearFieldError('equipment_type');
               }}
               triggerClassName="mt-2"
               options={equipmentTypes.map((item) => ({ value: item, label: item }))}
             />
+            {fieldErrors.equipment_type && <span role="alert" className="mt-1 block text-sm text-destructive">{fieldErrors.equipment_type}</span>}
           </label>
 
           {equipmentType === 'Other' && (
@@ -277,20 +321,23 @@ export default function ListEquipmentPage() {
                 minLength={2}
                 maxLength={80}
                 value={otherEquipmentType}
-                onChange={(event) => setOtherEquipmentType(event.target.value)}
+                onChange={(event) => { setOtherEquipmentType(event.target.value); clearFieldError('other_equipment_type'); }}
                 className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm"
               />
+              {fieldErrors.other_equipment_type && <span role="alert" className="mt-1 block text-sm text-destructive">{fieldErrors.other_equipment_type}</span>}
             </label>
           )}
 
           <label className="block text-sm font-medium text-primary">
             Description
-            <textarea required minLength={1} maxLength={4000} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+            <textarea id="listing-description" required minLength={1} maxLength={4000} rows={5} value={description} onChange={(event) => { setDescription(event.target.value); clearFieldError('description'); }} aria-invalid={Boolean(fieldErrors.description)} aria-describedby={fieldErrors.description ? 'listing-description-error' : undefined} className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm" />
+            {fieldErrors.description && <span id="listing-description-error" role="alert" className="mt-1 block text-sm text-destructive">{fieldErrors.description}</span>}
           </label>
 
           <label className="block text-sm font-medium text-primary">
             Location
-            <input required minLength={2} maxLength={200} value={location} onChange={(event) => setLocation(event.target.value)} placeholder="City or area" className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+            <input id="listing-location" required minLength={2} maxLength={200} value={location} onChange={(event) => { setLocation(event.target.value); clearFieldError('location'); }} aria-invalid={Boolean(fieldErrors.location)} aria-describedby={fieldErrors.location ? 'listing-location-error' : undefined} placeholder="City or area" className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+            {fieldErrors.location && <span id="listing-location-error" role="alert" className="mt-1 block text-sm text-destructive">{fieldErrors.location}</span>}
           </label>
 
           {requiresContactForPrice(equipmentType) ? (
@@ -301,20 +348,22 @@ export default function ListEquipmentPage() {
             <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
               <label className="block text-sm font-medium text-primary">
                 Price (GH₵)
-                <input required type="number" min="0.01" step="0.01" value={price} onChange={(event) => setPrice(event.target.value)} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+                <input id="listing-price" required type="number" min="0.01" step="0.01" value={price} onChange={(event) => { setPrice(event.target.value); clearFieldError('price'); }} aria-invalid={Boolean(fieldErrors.price)} aria-describedby={fieldErrors.price ? 'listing-price-error' : undefined} className="mt-2 h-11 w-full rounded-md border border-input bg-background px-3 text-sm" />
+                {fieldErrors.price && <span id="listing-price-error" role="alert" className="mt-1 block text-sm text-destructive">{fieldErrors.price}</span>}
               </label>
               <label className="block text-sm font-medium text-primary">
                 Price unit
                 <AppSelect
                   required
                   value={priceUnit}
-                  onValueChange={(value) => setPriceUnit(value === 'hour' ? 'hour' : 'day')}
+                  onValueChange={(value) => { setPriceUnit(value === 'hour' ? 'hour' : 'day'); clearFieldError('price_unit'); }}
                   triggerClassName="mt-2"
                   options={[
                     { value: 'hour', label: 'Per hour' },
                     { value: 'day', label: 'Per day' },
                   ]}
                 />
+                {fieldErrors.price_unit && <span role="alert" className="mt-1 block text-sm text-destructive">{fieldErrors.price_unit}</span>}
               </label>
             </div>
           )}
@@ -362,7 +411,7 @@ export default function ListEquipmentPage() {
                           aria-label={`Delete photo ${index + 1}`}
                           title={`Delete photo ${index + 1}`}
                           disabled={deletingPhotoId !== null || isUploadingPhotos || isSaving}
-                          onClick={() => void handlePhotoDelete(photo.id)}
+                          onClick={() => setPhotoToDelete(photo)}
                           className="absolute right-2 top-2 h-8 w-8"
                         >
                           {deletingPhotoId === photo.id
@@ -416,6 +465,34 @@ export default function ListEquipmentPage() {
           </div>
         </form>
       )}
+      <AlertDialog
+        open={photoToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && deletingPhotoId === null) setPhotoToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this photo?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This photo will be permanently removed from {title || 'this listing'}.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingPhotoId !== null} className="w-full sm:w-auto">Keep photo</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingPhotoId !== null}
+              onClick={(event) => {
+                event.preventDefault();
+                if (photoToDelete) void handlePhotoDelete(photoToDelete.id);
+              }}
+              className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 sm:w-auto"
+            >
+              {deletingPhotoId ? 'Deleting...' : 'Delete photo'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

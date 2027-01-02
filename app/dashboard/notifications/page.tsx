@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Bell, CheckCheck, LoaderCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -69,12 +70,15 @@ export default function NotificationsPage() {
         );
         setUnreadCount((count) => Math.max(0, count - 1));
         notifyOwnerNotificationsUpdated();
+        toast.success('Notification marked as read.');
       } catch (markError) {
+        const message = markError instanceof Error
+          ? markError.message
+          : 'Could not mark this notification as read.';
         setError(
-          markError instanceof Error
-            ? markError.message
-            : 'Could not mark this notification as read.',
+          message,
         );
+        toast.error(message);
         setPendingId(null);
         return;
       }
@@ -94,12 +98,15 @@ export default function NotificationsPage() {
       );
       setUnreadCount((count) => Math.max(0, count - 1));
       notifyOwnerNotificationsUpdated();
+      toast.success('Notification marked as read.');
     } catch (markError) {
+      const message = markError instanceof Error
+        ? markError.message
+        : 'Could not mark this notification as read.';
       setError(
-        markError instanceof Error
-          ? markError.message
-          : 'Could not mark this notification as read.',
+        message,
       );
+      toast.error(message);
     } finally {
       setPendingId(null);
     }
@@ -116,12 +123,15 @@ export default function NotificationsPage() {
       );
       setUnreadCount(result.unread_count);
       notifyOwnerNotificationsUpdated();
+      toast.success('All notifications marked as read.');
     } catch (markError) {
+      const message = markError instanceof Error
+        ? markError.message
+        : 'Could not mark your notifications as read.';
       setError(
-        markError instanceof Error
-          ? markError.message
-          : 'Could not mark your notifications as read.',
+        message,
       );
+      toast.error(message);
     } finally {
       setMarkingAll(false);
     }

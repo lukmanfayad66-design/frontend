@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Flag, LoaderCircle, MapPin, ShieldCheck, Truck } from 'lucide-react';
+import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AppSelect } from '@/components/ui/app-select';
@@ -58,10 +59,13 @@ export default function EquipmentDetailPage() {
     try {
       await reportListing(listing.id, { reason: reportReason, details: reportDetails.trim() });
       setReportNotice('Report submitted. Thank you for flagging this listing.');
+      toast.success('Report submitted. Thank you for flagging this listing.');
       setReportDetails('');
       setIsReportFormOpen(false);
     } catch (reportFailure) {
-      setReportError(reportFailure instanceof Error ? reportFailure.message : 'Could not submit the report.');
+      const message = reportFailure instanceof Error ? reportFailure.message : 'Could not submit the report.';
+      setReportError(message);
+      toast.error(message);
     } finally {
       setIsReporting(false);
     }

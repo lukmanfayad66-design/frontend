@@ -4,9 +4,20 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Eye, LoaderCircle, PencilLine, Plus, Power, SearchX } from 'lucide-react';
+import { toast } from 'sonner';
 import { useAuth } from '@/components/auth/auth-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { formatListingPrice, getOwnerListings, isListingLive, setListingActive } from '@/lib/listings';
 import type { Listing } from '@/types';
 
@@ -18,6 +29,7 @@ export default function DashboardEquipmentPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [listingToDeactivate, setListingToDeactivate] = useState<Listing | null>(null);
 
   const loadListings = useCallback(async (signal?: AbortSignal) => {
     if (!accessToken) return;
@@ -39,15 +51,18 @@ export default function DashboardEquipmentPage() {
     return () => controller.abort();
   }, [loadListings, wasSaved]);
 
-  async function handleToggle(listing: Listing) {
+  async function handleToggle(listing: Listing, active: boolean) {
     if (!accessToken) return;
     setPendingId(listing.id);
     setError('');
     try {
-      const updated = await setListingActive(accessToken, listing, !listing.is_active);
+      const updated = await setListingActive(accessToken, listing, active);
       setListings((current) => current.map((item) => item.id === updated.id ? updated : item));
+      toast.success(active ? 'Listing activated.' : 'Listing deactivated.');
     } catch (actionError) {
-      setError(actionError instanceof Error ? actionError.message : 'Could not update this listing.');
+      const message = actionError instanceof Error ? actionError.message : 'Could not update this listing.';
+      setError(message);
+      toast.error(message);
     } finally {
       setPendingId(null);
     }
@@ -169,7 +184,9 @@ export default function DashboardEquipmentPage() {
                     </Button>
                     <Button
                       type="button"
-                      onClick={() => void handleToggle(listing)}
+                      onClick={() => listing.is_active
+                        ? setListingToDeactivate(listing)
+                        : void handleToggle(listing, true)}
                       disabled={pendingId === listing.id || (!listing.is_active && restricted)}
                       variant="outline"
                       className="h-10 border-border text-muted-foreground hover:bg-secondary"
@@ -185,6 +202,36 @@ export default function DashboardEquipmentPage() {
           })}
         </div>
       )}
+      <AlertDialog
+        open={listingToDeactivate !== null}
+        onOpenChange={(open) => {
+          if (!open && pendingId === null) setListingToDeactivate(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Deactivate this listing?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {listingToDeactivate?.title} will no longer appear in public browsing. You can activate it again later.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pendingId !== null} className="w-full sm:w-auto">Keep active</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pendingId !== null}
+              onClick={(event) => {
+                event.preventDefault();
+                if (listingToDeactivate) {
+                  void handleToggle(listingToDeactivate, false).finally(() => setListingToDeactivate(null));
+                }
+              }}
+              className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90 sm:w-auto"
+            >
+              {pendingId ? 'Deactivating...' : 'Deactivate listing'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
