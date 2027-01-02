@@ -24,6 +24,10 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/auth-provider';
+import {
+  getOwnerUnreadCount,
+  OWNER_NOTIFICATIONS_UPDATED,
+} from '@/lib/notifications';
 
 type DashboardNavItem = {
   label: string;
@@ -52,7 +56,7 @@ const sections: DashboardNavSection[] = [
   {
     title: 'Account',
     items: [
-      { label: 'Notifications', href: '/dashboard/notifications', icon: Bell, soon: true },
+      { label: 'Notifications', href: '/dashboard/notifications', icon: Bell },
       { label: 'Subscription & Billing', href: '/dashboard/subscription', icon: CreditCard, soon: true },
       { label: 'Owner Profile', href: '/dashboard/settings', icon: Settings },
     ],
@@ -74,17 +78,47 @@ function DashboardFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, signOut } = useAuth();
+  const { accessToken, user, signOut } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
   const displayName = user?.name.trim() || user?.email || 'Equipment owner';
   const initials = displayName.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
 
   useEffect(() => {
     setPendingHref(null);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!accessToken) {
+      setUnreadCount(0);
+      return;
+    }
+    let active = true;
+    let checking = false;
+    const refreshUnreadCount = async () => {
+      if (checking) return;
+      checking = true;
+      try {
+        const result = await getOwnerUnreadCount(accessToken);
+        if (active) setUnreadCount(result.unread_count);
+      } catch {
+        // Keep the last known count while transient API failures recover on the next poll.
+      } finally {
+        checking = false;
+      }
+    };
+    void refreshUnreadCount();
+    const interval = window.setInterval(() => void refreshUnreadCount(), 60_000);
+    window.addEventListener(OWNER_NOTIFICATIONS_UPDATED, refreshUnreadCount);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      window.removeEventListener(OWNER_NOTIFICATIONS_UPDATED, refreshUnreadCount);
+    };
+  }, [accessToken]);
 
   function handleNavigation(href: string) {
     setMobileOpen(false);
@@ -196,8 +230,13 @@ function DashboardFrame({ children }: { children: ReactNode }) {
             <span className="text-sm font-semibold text-primary sm:hidden">StrongHaul Owner</span>
           </div>
           <div className="flex items-center gap-3">
-            <Link href="/dashboard/notifications" onClick={() => handleNavigation('/dashboard/notifications')} aria-disabled={pendingHref === '/dashboard/notifications'} className={cn('relative flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-primary', pendingHref === '/dashboard/notifications' && 'pointer-events-none opacity-70')} aria-label="Notifications">
+            <Link href="/dashboard/notifications" onClick={() => handleNavigation('/dashboard/notifications')} aria-disabled={pendingHref === '/dashboard/notifications'} className={cn('relative flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-primary', pendingHref === '/dashboard/notifications' && 'pointer-events-none opacity-70')} aria-label={unreadCount ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
               {pendingHref === '/dashboard/notifications' ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Bell className="h-5 w-5" />}
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </Link>
             <div className="flex items-center gap-2 border-l border-border pl-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary">{initials}</div>
