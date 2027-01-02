@@ -60,6 +60,8 @@ export function GoogleSignIn({
 }: GoogleSignInProps) {
   const { signInWithGoogle } = useAuth();
   const buttonContainer = useRef<HTMLDivElement>(null);
+  const buttonInteractionWrapper = useRef<HTMLDivElement>(null);
+  const initializedIdentity = useRef<GoogleIdentity['accounts']['id'] | null>(null);
   const credentialHandler = useRef<((idToken: string, phone?: string) => Promise<void>) | null>(null);
   const submissionActive = useRef(false);
   const [scriptReady, setScriptReady] = useState(false);
@@ -69,8 +71,13 @@ export function GoogleSignIn({
   const [requiresPhone, setRequiresPhone] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const canUseGoogle = Boolean(onCredential || termsAccepted);
 
   async function submitCredential(idToken: string, phoneNumber?: string) {
+    if (!onCredential && !termsAccepted) {
+      setError('Please agree to the Terms and Privacy Policy before continuing with Google.');
+      return;
+    }
     if (submissionActive.current) return;
     submissionActive.current = true;
     setError('');
@@ -82,10 +89,6 @@ export function GoogleSignIn({
         await onCredential(idToken);
         setPendingCredential('');
         setRequiresPhone(false);
-        return;
-      }
-      if (!termsAccepted) {
-        setError('Please agree to the Terms and Privacy Policy before continuing with Google.');
         return;
       }
       const user = await signInWithGoogle(idToken, termsAccepted, phoneNumber);
@@ -125,33 +128,56 @@ export function GoogleSignIn({
   }, []);
 
   useEffect(() => {
-    const container = buttonContainer.current;
+    const wrapper = buttonInteractionWrapper.current;
+    if (!wrapper) return;
+    if (canUseGoogle) wrapper.removeAttribute('inert');
+    else wrapper.setAttribute('inert', '');
+  }, [canUseGoogle]);
+
+  useEffect(() => {
     const identity = window.google?.accounts.id;
-    if (!clientId || (!onCredential && !termsAccepted) || !scriptReady || !container || !identity || buttonWidth < 120) return;
+    if (!clientId || !scriptReady || !identity || initializedIdentity.current === identity) return;
 
-    identity.initialize({
-      client_id: clientId,
-      ux_mode: 'popup',
-      use_fedcm_for_button: true,
-      callback: (response) => {
-        if (!response.credential) {
-          setError('Google did not return a sign-in credential. Please try again.');
-          return;
-        }
-        void credentialHandler.current?.(response.credential);
-      },
-    });
-    identity.renderButton(container, {
-      theme: 'outline',
-      size: 'large',
-      text: buttonText,
-      shape: 'rectangular',
-      logo_alignment: 'left',
-      width: buttonWidth,
-    });
+    try {
+      identity.initialize({
+        client_id: clientId,
+        ux_mode: 'popup',
+        use_fedcm_for_button: true,
+        callback: (response) => {
+          if (!response.credential) {
+            setError('Google did not return a sign-in credential. Please try again.');
+            return;
+          }
+          void credentialHandler.current?.(response.credential);
+        },
+      });
+      initializedIdentity.current = identity;
+    } catch {
+      setError('Google sign-in could not be initialized. Please try again later.');
+    }
+  }, [scriptReady]);
 
-    return () => container.replaceChildren();
-  }, [buttonText, buttonWidth, onCredential, scriptReady, termsAccepted]);
+  useEffect(() => {
+    const container = buttonContainer.current;
+    const identity = initializedIdentity.current;
+    if (!clientId || !scriptReady || !container || !identity || buttonWidth < 120) return;
+
+    try {
+      container.replaceChildren();
+      identity.renderButton(container, {
+        theme: 'outline',
+        size: 'large',
+        text: buttonText,
+        shape: 'rectangular',
+        logo_alignment: 'left',
+        width: buttonWidth,
+      });
+    } catch {
+      setError('Google sign-in could not be displayed. Please try again later.');
+    }
+  }, [buttonText, buttonWidth, scriptReady]);
+
+  useEffect(() => () => buttonContainer.current?.replaceChildren(), []);
 
   async function handlePhoneSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -161,26 +187,36 @@ export function GoogleSignIn({
 
   return (
     <div className="space-y-4">
-      {clientId && (termsAccepted || onCredential) ? (
+      {clientId ? (
         <>
           <div className="relative flex items-center py-1">
             <span className="flex-1 border-t border-border" />
             <span className="px-3 text-xs text-muted-foreground">or continue with</span>
             <span className="flex-1 border-t border-border" />
           </div>
-          <div ref={buttonContainer} className="flex min-h-10 w-full justify-center" />
+          <div
+            ref={buttonInteractionWrapper}
+            aria-disabled={!canUseGoogle}
+            className={!canUseGoogle ? 'opacity-60' : undefined}
+          >
+            <div ref={buttonContainer} className="flex min-h-10 w-full justify-center" />
+          </div>
+          {!canUseGoogle && (
+            <p role="status" className="text-center text-sm text-muted-foreground">
+              Agree to the Terms and Privacy Policy before continuing with Google.
+            </p>
+          )}
           <Script
             src="https://accounts.google.com/gsi/client"
             strategy="afterInteractive"
+            onLoad={() => setScriptReady(true)}
             onReady={() => setScriptReady(true)}
             onError={() => setError('Google sign-in could not be loaded. Please try again later.')}
           />
         </>
       ) : (
         <p role="status" className="text-center text-sm text-muted-foreground">
-          {clientId
-            ? 'Agree to the Terms and Privacy Policy before continuing with Google.'
-            : 'Google sign-in is not configured. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in the frontend environment.'}
+          Google sign-in is not configured. Set NEXT_PUBLIC_GOOGLE_CLIENT_ID in the frontend environment.
         </p>
       )}
 
