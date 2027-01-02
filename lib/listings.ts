@@ -68,6 +68,20 @@ export type OwnerListingPhotos = {
   max_photos: number;
 };
 
+export type PublicListingSort = 'newest' | 'price-low' | 'price-high';
+
+export type PublicListingFilters = {
+  search?: string;
+  equipmentType?: string;
+  location?: string;
+  sortBy?: PublicListingSort;
+};
+
+export type PublicListingsPage = {
+  items: PublicListing[];
+  next_offset: number | null;
+};
+
 async function requestJson<T>(path: string, accessToken?: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
@@ -97,9 +111,26 @@ async function requestJson<T>(path: string, accessToken?: string, init: RequestI
   return response.json() as Promise<T>;
 }
 
+export function getPublicListingsPage(
+  filters: PublicListingFilters = {},
+  offset = 0,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams({
+    limit: '20',
+    offset: String(offset),
+    sort_by: filters.sortBy ?? 'newest',
+  });
+  if (filters.search?.trim()) params.set('search', filters.search.trim());
+  if (filters.equipmentType) params.set('equipment_type', filters.equipmentType);
+  if (filters.location?.trim()) params.set('location', filters.location.trim());
+
+  return requestJson<PublicListingsPage>(`${listingsPath}?${params.toString()}`, undefined, { signal })
+    .then((page) => ({ ...page, items: page.items.filter(isListingLive) }));
+}
+
 export function getPublicListings(signal?: AbortSignal) {
-  return requestJson<PublicListing[]>(listingsPath, undefined, { signal })
-    .then((listings) => listings.filter(isListingLive));
+  return getPublicListingsPage({}, 0, signal).then((page) => page.items);
 }
 
 export function getPublicListing(id: string, signal?: AbortSignal) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { LoaderCircle, MapPin, Search, Truck } from 'lucide-react';
@@ -13,8 +13,9 @@ import {
   formatListingPrice,
   getEquipmentTypes,
   getListingPhotoUrl,
-  getPublicListings,
-  resolveListingEquipmentType,
+  getPublicListingsPage,
+  type PublicListingFilters,
+  type PublicListingSort,
 } from '@/lib/listings';
 import type { PublicListing } from '@/types';
 import { ghanaCities } from '@/lib/ghana-cities';
@@ -25,65 +26,111 @@ export default function BrowsePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCity, setSelectedCity] = useState('');
   const [selectedType, setSelectedType] = useState('');
-  const [sortBy, setSortBy] = useState<'newest' | 'price-low' | 'price-high'>('newest');
+  const [sortBy, setSortBy] = useState<PublicListingSort>('newest');
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState('');
+  const [filtersReady, setFiltersReady] = useState(false);
+  const [initializationAttempt, setInitializationAttempt] = useState(0);
+  const [pageAttempt, setPageAttempt] = useState(0);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
+  const requestVersion = useRef(0);
+  const loadMoreController = useRef<AbortController | null>(null);
   const deferredSearchQuery = useDeferredValue(searchQuery);
-
-  async function loadListings(signal?: AbortSignal) {
-    setError('');
-    setIsLoading(true);
-    try {
-      const [availableListings, types] = await Promise.all([
-        getPublicListings(signal),
-        getEquipmentTypes(signal),
-      ]);
-      if (signal?.aborted) return;
-      setListings(availableListings);
-      setEquipmentTypes(types);
-      const params = new URLSearchParams(window.location.search);
-      const requestedType = params.get('type') ?? params.get('category');
-      if (requestedType && types.includes(requestedType)) setSelectedType(requestedType);
-    } catch (loadError) {
-      if (signal?.aborted) return;
-      setError(loadError instanceof Error ? loadError.message : 'Could not load equipment listings.');
-    } finally {
-      if (!signal?.aborted) setIsLoading(false);
-    }
-  }
 
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams(window.location.search);
-    const city = params.get('city');
-    if (city && ghanaCities.some((item) => item.name === city)) setSelectedCity(city);
-    void loadListings(controller.signal);
-    return () => controller.abort();
-  }, []);
-
-  const filtered = useMemo(() => {
-    const query = deferredSearchQuery.trim().toLowerCase();
-    const results = listings.filter((listing) => {
-      const searchable = `${listing.title} ${listing.category} ${listing.location} ${listing.description}`.toLowerCase();
-      return (!query || searchable.includes(query))
-        && (!selectedCity || listing.location.toLowerCase().includes(selectedCity.toLowerCase()))
-        && (!selectedType || resolveListingEquipmentType(listing, equipmentTypes) === selectedType);
-    });
-
-    return results.sort((a, b) => {
-      if (sortBy === 'price-low' || sortBy === 'price-high') {
-        if (a.price === null || a.price_unit === null) {
-          return b.price === null || b.price_unit === null ? 0 : 1;
+    setError('');
+    setIsLoading(true);
+    void getEquipmentTypes(controller.signal)
+      .then((types) => {
+        if (controller.signal.aborted) return;
+        setEquipmentTypes(types);
+        const params = new URLSearchParams(window.location.search);
+        const requestedType = params.get('type') ?? params.get('category');
+        if (requestedType && types.includes(requestedType)) setSelectedType(requestedType);
+        const city = params.get('city');
+        if (city && ghanaCities.some((item) => item.name === city)) setSelectedCity(city);
+        setFiltersReady(true);
+      })
+      .catch((loadError: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(loadError instanceof Error ? loadError.message : 'Could not load equipment types.');
         }
-        if (b.price === null || b.price_unit === null) return -1;
-        const unitOrder = a.price_unit.localeCompare(b.price_unit);
-        if (unitOrder !== 0) return unitOrder;
-        const priceDiff = Number(a.price) - Number(b.price);
-        return sortBy === 'price-low' ? priceDiff : -priceDiff;
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, [initializationAttempt]);
+
+  useEffect(() => {
+    if (!filtersReady) return;
+    const controller = new AbortController();
+    const version = ++requestVersion.current;
+    loadMoreController.current?.abort();
+    setIsLoading(true);
+    setIsLoadingMore(false);
+    setListings([]);
+    setNextOffset(null);
+    setError('');
+    const filters: PublicListingFilters = {
+      search: deferredSearchQuery,
+      equipmentType: selectedType,
+      location: selectedCity,
+      sortBy,
+    };
+    void getPublicListingsPage(filters, 0, controller.signal)
+      .then((page) => {
+        if (controller.signal.aborted || requestVersion.current !== version) return;
+        setListings(page.items);
+        setNextOffset(page.next_offset);
+      })
+      .catch((loadError: unknown) => {
+        if (!controller.signal.aborted && requestVersion.current === version) {
+          setError(loadError instanceof Error ? loadError.message : 'Could not load equipment listings.');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted && requestVersion.current === version) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, [deferredSearchQuery, filtersReady, pageAttempt, selectedCity, selectedType, sortBy]);
+
+  async function loadMore() {
+    if (nextOffset === null || isLoadingMore) return;
+    const version = requestVersion.current;
+    const controller = new AbortController();
+    loadMoreController.current = controller;
+    setIsLoadingMore(true);
+    setError('');
+    try {
+      const page = await getPublicListingsPage(
+        {
+          search: deferredSearchQuery,
+          equipmentType: selectedType,
+          location: selectedCity,
+          sortBy,
+        },
+        nextOffset,
+        controller.signal,
+      );
+      if (controller.signal.aborted || requestVersion.current !== version) return;
+      setListings((current) => [...current, ...page.items]);
+      setNextOffset(page.next_offset);
+    } catch (loadError) {
+      if (!controller.signal.aborted && requestVersion.current === version) {
+        setError(loadError instanceof Error ? loadError.message : 'Could not load more listings.');
       }
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-    });
-  }, [deferredSearchQuery, equipmentTypes, listings, selectedType, selectedCity, sortBy]);
+    } finally {
+      if (!controller.signal.aborted && requestVersion.current === version) setIsLoadingMore(false);
+    }
+  }
+
+  function retry() {
+    if (filtersReady) setPageAttempt((attempt) => attempt + 1);
+    else setInitializationAttempt((attempt) => attempt + 1);
+  }
 
   function clearFilters() {
     setSearchQuery('');
@@ -96,7 +143,9 @@ export default function BrowsePage() {
       <div className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight text-foreground">Browse Equipment</h1>
         <p className="mt-1 text-muted-foreground">
-          {isLoading ? 'Loading available listings...' : `${filtered.length} ${filtered.length === 1 ? 'listing' : 'listings'} available`}
+          {isLoading
+            ? 'Loading available listings...'
+            : `${listings.length} ${listings.length === 1 ? 'listing' : 'listings'} loaded${nextOffset !== null ? ' — more available' : ''}`}
         </p>
       </div>
 
@@ -132,7 +181,7 @@ export default function BrowsePage() {
         <AppSelect
           ariaLabel="Sort listings"
           value={sortBy}
-          onValueChange={(value) => setSortBy(value as typeof sortBy)}
+          onValueChange={(value) => setSortBy(value as PublicListingSort)}
           options={[
             { value: 'newest', label: 'Newest first' },
             { value: 'price-low', label: 'Price: low to high' },
@@ -141,31 +190,56 @@ export default function BrowsePage() {
         />
       </div>
 
-      {error ? (
+      {error && listings.length === 0 ? (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
           <p className="text-sm text-destructive">{error}</p>
-          <Button type="button" variant="outline" onClick={() => void loadListings()} className="mt-4">Try again</Button>
+          <Button type="button" variant="outline" onClick={retry} className="mt-4">Try again</Button>
         </div>
       ) : isLoading ? (
         <div role="status" className="flex min-h-56 items-center justify-center text-muted-foreground">
           <LoaderCircle className="mr-2 h-5 w-5 animate-spin" /> Loading equipment
         </div>
-      ) : filtered.length === 0 ? (
+      ) : listings.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-16 text-center">
           <p className="text-lg font-medium text-foreground">
-            {listings.length === 0 ? 'No equipment is available yet' : 'No listings match these filters'}
+            {searchQuery || selectedCity || selectedType ? 'No listings match these filters' : 'No equipment is available yet'}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {listings.length === 0 ? 'Check back soon for equipment listed by owners.' : 'Try changing your search or filters.'}
+            {searchQuery || selectedCity || selectedType ? 'Try changing your search or filters.' : 'Check back soon for equipment listed by owners.'}
           </p>
           {(searchQuery || selectedCity || selectedType) && (
             <Button type="button" variant="outline" onClick={clearFilters} className="mt-4">Clear filters</Button>
           )}
         </div>
       ) : (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((listing) => <BrowseCard key={listing.id} listing={listing} />)}
-        </div>
+        <>
+          {error && (
+            <div role="alert" className="mb-5 flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-destructive">{error}</p>
+              <Button type="button" variant="outline" onClick={() => void loadMore()} disabled={isLoadingMore}>
+                Try again
+              </Button>
+            </div>
+          )}
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {listings.map((listing) => <BrowseCard key={listing.id} listing={listing} />)}
+          </div>
+          {nextOffset !== null && (
+            <div className="mt-8 flex justify-center">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void loadMore()}
+                disabled={isLoadingMore || isLoading}
+                className="min-w-40"
+              >
+                {isLoadingMore
+                  ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> Loading more...</>
+                  : 'Load more'}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </div>
   );
