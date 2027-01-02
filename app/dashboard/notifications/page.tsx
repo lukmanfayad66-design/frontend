@@ -127,6 +127,25 @@ export default function NotificationsPage() {
     }
   }
 
+  async function reloadNotifications() {
+    if (!accessToken) return;
+    setLoading(true);
+    setError('');
+    try {
+      const result = await getOwnerNotifications(accessToken);
+      setNotifications(result.notifications);
+      setUnreadCount(result.unread_count);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : 'Could not load your notifications. Please try again.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -160,6 +179,13 @@ export default function NotificationsPage() {
         <div className="flex min-h-48 items-center justify-center gap-3 text-sm text-muted-foreground" role="status">
           <LoaderCircle className="h-5 w-5 animate-spin" />
           Loading notifications...
+        </div>
+      ) : error && notifications.length === 0 ? (
+        <div className="rounded-xl border border-border bg-card px-6 py-12 text-center">
+          <p className="text-sm text-muted-foreground">Your notifications could not be loaded.</p>
+          <Button type="button" variant="outline" onClick={() => void reloadNotifications()} className="mt-4">
+            Try again
+          </Button>
         </div>
       ) : notifications.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-card px-6 py-16 text-center">
