@@ -56,7 +56,7 @@ const cookieSections: { id: string; title: string; content: ReactNode }[] = [
       <>
         <dl className="space-y-4">
           <div>
-            <dt className="font-semibold text-foreground"><code>localStorage["stronghaul-demo-auth"]</code> — legacy demo-session cleanup</dt>
+            <dt className="font-semibold text-foreground"><code>localStorage[&quot;stronghaul-demo-auth&quot;]</code> — legacy demo-session cleanup</dt>
             <dd className="mt-1">The auth provider only removes this old key during initialization; current code does not read or write it. No new item is stored, so it has no StrongHaul-set lifetime and is not an active authentication mechanism.</dd>
           </div>
           <div>
